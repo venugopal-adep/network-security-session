@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Network Security + AI — Live Demo Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root {
+    --cyan:   #00d4ff;
+    --green:  #10b981;
+    --red:    #ef4444;
+    --orange: #f59e0b;
+    --purple: #a855f7;
+    --bg:     #070b14;
+    --card:   #0d1117;
+    --border: #1e2d40;
+  }
+  body { background: var(--bg); font-family: 'Segoe UI', system-ui, sans-serif; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* terminal */
+  .terminal {
+    background: #050810;
+    border: 1px solid #1a2a3a;
+    border-radius: 8px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Courier New', monospace;
+    font-size: 0.78rem;
+    line-height: 1.6;
+    overflow-x: auto;
+  }
+  .terminal-header {
+    background: #0d1117;
+    border-bottom: 1px solid #1a2a3a;
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+
+  /* glow effects */
+  .glow-cyan  { box-shadow: 0 0 20px rgba(0, 212, 255, 0.15); }
+  .glow-red   { box-shadow: 0 0 20px rgba(239, 68, 68, 0.20); }
+  .text-cyan  { color: var(--cyan); }
+  .border-cyan{ border-color: var(--cyan) !important; }
+
+  /* severity badges */
+  .badge-critical { background: rgba(239,68,68,0.15);   color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
+  .badge-high     { background: rgba(245,158,11,0.15);  color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+  .badge-medium   { background: rgba(168,85,247,0.15);  color: #d8b4fe; border: 1px solid rgba(168,85,247,0.4); }
+  .badge-info     { background: rgba(0,212,255,0.10);   color: #67e8f9; border: 1px solid rgba(0,212,255,0.3); }
+
+  /* nav items */
+  .nav-item {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    transition: all 0.2s;
+  }
+  .nav-item:hover  { border-color: rgba(0,212,255,0.4); background: rgba(0,212,255,0.05); }
+  .nav-item.active { border-color: var(--cyan); background: rgba(0,212,255,0.08); box-shadow: 0 0 16px rgba(0,212,255,0.12); }
+
+  /* run button */
+  .run-btn {
+    background: linear-gradient(135deg, #0070a8, #00d4ff22);
+    border: 1px solid var(--cyan);
+    color: var(--cyan);
+    padding: 10px 28px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    transition: all 0.2s;
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .run-btn:hover { background: rgba(0,212,255,0.18); box-shadow: 0 0 20px rgba(0,212,255,0.25); }
+  .run-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* copy button */
+  .copy-btn {
+    background: rgba(0,212,255,0.08);
+    border: 1px solid rgba(0,212,255,0.25);
+    color: #67e8f9;
+    padding: 4px 12px;
+    border-radius: 5px;
+    font-size: 0.72rem;
+    cursor: pointer;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  .copy-btn:hover { background: rgba(0,212,255,0.2); }
+  .copy-btn.copied { color: #6ee7b7; border-color: #10b981; background: rgba(16,185,129,0.1); }
+
+  /* before/after */
+  .before-card { background: rgba(239,68,68,0.06);  border: 1px solid rgba(239,68,68,0.25); border-radius: 10px; }
+  .after-card  { background: rgba(16,185,129,0.06); border: 1px solid rgba(16,185,129,0.25); border-radius: 10px; }
+
+  /* timeline */
+  .tl-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; margin-top: 3px; }
+  .tl-line { width: 2px; background: var(--border); flex-shrink: 0; }
+
+  /* attack tree */
+  .tree-node { font-family: 'Cascadia Code','Fira Code',monospace; font-size: 0.8rem; }
+
+  /* tab */
+  .tab-btn { padding: 6px 18px; border-radius: 6px; font-size: 0.8rem; cursor: pointer; transition: all 0.15s; color: #64748b; }
+  .tab-btn.active { background: rgba(0,212,255,0.12); color: var(--cyan); }
+  .tab-btn:hover:not(.active) { color: #94a3b8; }
+
+  /* spinner */
+  .spin { animation: spin 0.8s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* fade in */
+  .fade-in { animation: fadeIn 0.35s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+  /* scan line flash */
+  .flash { animation: flash 0.4s ease; }
+  @keyframes flash { 0%,100%{background:transparent} 50%{background:rgba(0,212,255,0.06)} }
+
+  /* severity row colors */
+  .sev-critical { border-left: 3px solid #ef4444; }
+  .sev-high     { border-left: 3px solid #f59e0b; }
+  .sev-medium   { border-left: 3px solid #a855f7; }
+  .sev-normal   { border-left: 3px solid #374151; }
+
+  /* log row */
+  .log-danger { color: #fca5a5; }
+  .log-warn   { color: #fcd34d; }
+  .log-normal { color: #64748b; }
+</style>
+</head>
+<body class="text-slate-200 min-h-screen">
+
+<!-- ── HEADER ───────────────────────────────────────────────────────────── -->
+<header class="sticky top-0 z-50 border-b" style="background:#07111c; border-color:#1e2d40;">
+  <div class="max-w-screen-2xl mx-auto px-6 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <span class="text-2xl">🛡️</span>
+      <div>
+        <h1 class="text-lg font-bold text-cyan-300 leading-tight">Network Security + AI</h1>
+        <p class="text-xs text-slate-500 leading-tight">Interactive Demo Dashboard</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-4">
+      <span class="text-xs px-3 py-1 rounded-full" style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);color:#6ee7b7;">
+        ● LIVE SESSION
+      </span>
+      <span class="text-xs text-slate-500">Units I–V · 5 Scenarios</span>
+    </div>
+  </div>
+</header>
+
+<div class="max-w-screen-2xl mx-auto flex" style="min-height:calc(100vh - 57px);">
+
+  <!-- ── SIDEBAR ─────────────────────────────────────────────────────────── -->
+  <aside class="w-72 flex-shrink-0 p-4 space-y-2 border-r overflow-y-auto" style="border-color:#1e2d40; position:sticky; top:57px; height:calc(100vh - 57px);">
+
+    <p class="text-xs font-semibold text-slate-500 uppercase tracking-widest px-2 mb-3">Demo Scenarios</p>
+
+    {% for demo in demos %}
+    <div class="nav-item p-3 {% if loop.first %}active{% endif %}" onclick="selectDemo('{{ demo.id }}')" id="nav-{{ demo.id }}">
+      <div class="flex items-start gap-3">
+        <span class="text-xl mt-0.5">{{ demo.icon }}</span>
+        <div class="min-w-0">
+          <div class="font-semibold text-sm text-slate-200 truncate">{{ demo.title }}</div>
+          <div class="text-xs text-slate-500 mt-0.5 leading-snug">{{ demo.subtitle }}</div>
+          <div class="flex items-center gap-2 mt-2 flex-wrap">
+            <span class="text-xs px-2 py-0.5 rounded badge-info">{{ demo.unit }}</span>
+            <span class="text-xs px-2 py-0.5 rounded" style="background:rgba(168,85,247,0.1);color:#d8b4fe;border:1px solid rgba(168,85,247,0.25);">{{ demo.tag }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+
+    <!-- paradigm shift note -->
+    <div class="mt-6 p-3 rounded-lg" style="background:rgba(0,212,255,0.04);border:1px solid rgba(0,212,255,0.15);">
+      <p class="text-xs text-cyan-400 font-semibold mb-1">💡 The Shift</p>
+      <p class="text-xs text-slate-400 leading-relaxed">Security used to require specialists. GenAI collapses the knowledge gap — one student can now do what once required 5 experts.</p>
+    </div>
+  </aside>
+
+  <!-- ── MAIN CONTENT ────────────────────────────────────────────────────── -->
+  <main class="flex-1 overflow-y-auto p-6 space-y-6" id="main-content">
+
+    <!-- Loading placeholder -->
+    <div id="loading" class="hidden flex items-center justify-center h-64">
+      <div class="text-center">
+        <div class="spin text-3xl mb-3">⚙️</div>
+        <p class="text-slate-500 text-sm">Running demo…</p>
+      </div>
+    </div>
+
+    <!-- ── DEMO HEADER (injected by JS) ── -->
+    <div id="demo-header" class="fade-in">
+      <!-- Filled by renderHeader() -->
+    </div>
+
+    <!-- ── BEFORE / AFTER ── -->
+    <div id="before-after" class="grid grid-cols-2 gap-4 fade-in">
+      <!-- Filled by JS -->
+    </div>
+
+    <!-- ── TABS + RUN BUTTON ── -->
+    <div class="flex items-center justify-between fade-in" id="controls-bar">
+      <div id="tab-bar" class="flex gap-1 p-1 rounded-lg" style="background:#0d1117;border:1px solid #1e2d40;"></div>
+      <button class="run-btn" id="run-btn" onclick="runDemo()">
+        <span>▶</span> Run Demo
+      </button>
+    </div>
+
+    <!-- ── TAB PANELS ── -->
+    <div id="tab-panels" class="fade-in space-y-4">
+      <!-- Filled by JS per tab -->
+    </div>
+
+    <!-- ── CLAUDE CODE PROMPTS ── -->
+    <div id="prompts-panel" class="fade-in" style="display:none;">
+      <div class="rounded-xl p-5" style="background:#0d1117;border:1px solid #1e2d40;">
+        <div class="flex items-center gap-2 mb-4">
+          <span class="text-lg">🤖</span>
+          <h3 class="font-bold text-cyan-300">Claude Code Prompts</h3>
+          <span class="text-xs text-slate-500">— copy and run these in your terminal</span>
+        </div>
+        <div id="prompts-list" class="space-y-3"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ── JAVASCRIPT ─────────────────────────────────────────────────────────── -->
+<script>
+const DEMOS_META = {{ demos | tojson }};
+let currentDemo = 'c1';
+let currentData = null;
+let currentTab  = 0;
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => selectDemo('c1'));
+
+function selectDemo(id) {
+  currentDemo = id;
+  currentData = null;
+  currentTab  = 0;
+
+  // highlight nav
+  document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+  document.getElementById('nav-' + id)?.classList.add('active');
+
+  const meta = DEMOS_META.find(d => d.id === id);
+  renderHeader(meta);
+  renderBeforeAfter(meta);
+  clearPanels();
+  document.getElementById('prompts-panel').style.display = 'none';
+}
+
+// ── HEADER ────────────────────────────────────────────────────────────────────
+function renderHeader(meta) {
+  document.getElementById('demo-header').innerHTML = `
+    <div class="flex items-center gap-4">
+      <span class="text-5xl">${meta.icon}</span>
+      <div>
+        <h2 class="text-2xl font-bold text-white">${meta.title}</h2>
+        <p class="text-slate-400 mt-0.5">${meta.subtitle}</p>
+        <div class="flex gap-2 mt-2">
+          <span class="badge-info text-xs px-2 py-0.5 rounded">${meta.unit}</span>
+          <span class="text-xs px-2 py-0.5 rounded" style="background:rgba(168,85,247,0.1);color:#d8b4fe;border:1px solid rgba(168,85,247,0.25);">${meta.paradigm}</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── BEFORE / AFTER ────────────────────────────────────────────────────────────
+function renderBeforeAfter(meta) {
+  document.getElementById('before-after').innerHTML = `
+    <div class="before-card p-4">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="text-red-400 font-bold text-sm">✗ BEFORE GenAI</span>
+      </div>
+      <p class="text-slate-300 text-sm leading-relaxed">${meta.before}</p>
+    </div>
+    <div class="after-card p-4">
+      <div class="flex items-center gap-2 mb-2">
+        <span class="text-emerald-400 font-bold text-sm">✓ AFTER GenAI</span>
+      </div>
+      <p class="text-slate-300 text-sm leading-relaxed">${meta.after}</p>
+    </div>`;
+}
+
+// ── RUN DEMO ──────────────────────────────────────────────────────────────────
+async function runDemo() {
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin">⚙️</span> Running…';
+
+  try {
+    const res  = await fetch(`/api/run/${currentDemo}`);
+    currentData = await res.json();
+    renderDemo(currentDemo, currentData);
+  } catch(e) {
+    showError('Demo failed: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span>▶</span> Run Again';
+  }
+}
+
+// ── ROUTE TO RENDERER ─────────────────────────────────────────────────────────
+function renderDemo(id, data) {
+  const renderers = { c1: renderC1, c2: renderC2, c3: renderC3, c4: renderC4, c5: renderC5 };
+  renderers[id]?.(data);
+  renderPrompts(data.prompts);
+  document.getElementById('prompts-panel').style.display = 'block';
+  document.getElementById('prompts-panel').classList.add('flash');
+}
+
+// ── TAB SYSTEM ────────────────────────────────────────────────────────────────
+function buildTabs(tabs) {
+  const bar = document.getElementById('tab-bar');
+  bar.innerHTML = tabs.map((t, i) =>
+    `<button class="tab-btn ${i===0?'active':''}" onclick="switchTab(${i})">${t}</button>`
+  ).join('');
+}
+
+function switchTab(i) {
+  currentTab = i;
+  document.querySelectorAll('.tab-btn').forEach((b, j) =>
+    b.classList.toggle('active', i === j));
+  document.querySelectorAll('.tab-panel').forEach((p, j) =>
+    p.style.display = (i === j) ? 'block' : 'none');
+}
+
+function setTabPanels(panels) {
+  const container = document.getElementById('tab-panels');
+  container.innerHTML = panels.map((html, i) =>
+    `<div class="tab-panel fade-in" style="display:${i===0?'block':'none'}">${html}</div>`
+  ).join('');
+}
+
+function clearPanels() {
+  document.getElementById('tab-bar').innerHTML   = '';
+  document.getElementById('tab-panels').innerHTML = '';
+}
+
+// ── PROMPTS ───────────────────────────────────────────────────────────────────
+function renderPrompts(prompts) {
+  if (!prompts?.length) return;
+  document.getElementById('prompts-list').innerHTML = prompts.map((p, i) =>
+    `<div class="rounded-lg p-4" style="background:#070b14;border:1px solid #1e2d40;">
+       <div class="flex items-start justify-between gap-3 mb-2">
+         <span class="text-xs font-semibold text-cyan-400">Prompt ${i+1}: ${escHtml(p.label)}</span>
+         <button class="copy-btn" id="cpbtn-${i}" onclick="copyPrompt(${i})">Copy</button>
+       </div>
+       <pre class="text-xs text-slate-300 whitespace-pre-wrap leading-relaxed" id="ptxt-${i}">${escHtml(p.text)}</pre>
+     </div>`
+  ).join('');
+}
+
+async function copyPrompt(i) {
+  const text = document.getElementById('ptxt-' + i)?.textContent || '';
+  await navigator.clipboard.writeText(text).catch(() => {});
+  const btn = document.getElementById('cpbtn-' + i);
+  btn.textContent = '✓ Copied'; btn.classList.add('copied');
+  setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function severityColor(s) {
+  return {CRITICAL:'text-red-400',HIGH:'text-amber-400',MEDIUM:'text-purple-400',LOW:'text-blue-400'}[s?.toUpperCase()] || 'text-slate-400';
+}
+function severityBadge(s) {
+  const cls = {CRITICAL:'badge-critical',HIGH:'badge-high',MEDIUM:'badge-medium'}[s?.toUpperCase()] || 'badge-info';
+  return `<span class="text-xs px-2 py-0.5 rounded font-bold ${cls}">${s}</span>`;
+}
+function terminalWrap(title, content) {
+  return `<div class="terminal glow-cyan">
+    <div class="terminal-header">
+      <div class="dot" style="background:#ff5f56"></div>
+      <div class="dot" style="background:#ffbd2e"></div>
+      <div class="dot" style="background:#27c93f"></div>
+      <span class="text-xs text-slate-500 ml-2">${escHtml(title)}</span>
+    </div>
+    <div class="p-4">${content}</div>
+  </div>`;
+}
+function showError(msg) {
+  document.getElementById('tab-panels').innerHTML =
+    `<div class="p-4 rounded-lg" style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);">
+       <p class="text-red-400 text-sm">${escHtml(msg)}</p></div>`;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// C1 — LOG DETECTIVE
+// ══════════════════════════════════════════════════════════════════════════════
+function renderC1(data) {
+  buildTabs(['📋 Raw Logs', '🚨 Alerts', '⏱ Attack Timeline', '🎯 MITRE ATT&CK']);
+
+  // Tab 0: raw logs
+  const logLines = data.logs.map(r => {
+    const cls = {danger:'log-danger', warn:'log-warn', normal:'log-normal'}[r[4]];
+    return `<div class="${cls}">${escHtml(r[0])}  ${escHtml(r[1].padEnd(13))}  ${escHtml(r[2].padEnd(42))}  ${escHtml(r[3])}</div>`;
+  }).join('');
+  const rawTab = terminalWrap('nginx_access.log — 18 Apr 2026 02:13–02:25 UTC',
+    `<div class="text-xs leading-6">${logLines}</div>`);
+
+  // Tab 1: alerts
+  const alertCards = data.alerts.map(a => `
+    <div class="rounded-xl p-4 sev-${a.severity.toLowerCase()}" style="background:#0d1117;border:1px solid #1e2d40;">
+      <div class="flex items-center gap-3 mb-2">
+        ${severityBadge(a.severity)}
+        <span class="font-semibold text-sm text-slate-200">${escHtml(a.title)}</span>
+      </div>
+      <div class="flex gap-6 mt-2 text-xs text-slate-400">
+        <span>🎯 Attacker: <span class="text-cyan-400 font-mono">${escHtml(a.attacker)}</span></span>
+        <span>📌 ${escHtml(a.mitre)}</span>
+      </div>
+    </div>`).join('');
+  const alertTab = `<div class="space-y-3">${alertCards}</div>`;
+
+  // Tab 2: timeline
+  const sevColor = {critical:'#ef4444', danger:'#f59e0b', warn:'#a855f7', normal:'#374151'};
+  const tlRows = data.timeline.map((e, i) => {
+    const color = sevColor[e.severity] || '#374151';
+    return `
+      <div class="flex gap-3 items-start">
+        <div class="flex flex-col items-center" style="min-width:14px;">
+          <div class="tl-dot" style="background:${color}; box-shadow:0 0 6px ${color}88;"></div>
+          ${i < data.timeline.length-1 ? `<div class="tl-line flex-1 mt-1" style="min-height:32px;"></div>` : ''}
+        </div>
+        <div class="pb-4 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-mono text-xs text-slate-500">${escHtml(e.time)}</span>
+            <span class="text-xs px-2 py-0.5 rounded" style="background:${color}22;color:${color};border:1px solid ${color}44;">${escHtml(e.phase)}</span>
+          </div>
+          <p class="text-sm text-slate-300 mt-1">${escHtml(e.event)}</p>
+        </div>
+      </div>`;
+  }).join('');
+  const tlTab = `<div class="rounded-xl p-5" style="background:#0d1117;border:1px solid #1e2d40;"><h3 class="text-sm font-semibold text-cyan-300 mb-4">Complete Attack Timeline (AI-reconstructed)</h3>${tlRows}</div>`;
+
+  // Tab 3: MITRE
+  const mitreRows = data.alerts.map(a => `
+    <div class="rounded-lg p-3 flex items-center gap-4" style="background:#070b14;border:1px solid #1e2d40;">
+      ${severityBadge(a.severity)}
+      <span class="text-xs font-mono text-slate-400">${escHtml(a.mitre)}</span>
+      <span class="text-xs text-slate-300">${escHtml(a.title)}</span>
+    </div>`).join('');
+  const mitreTab = `
+    <div class="rounded-xl p-5" style="background:#0d1117;border:1px solid #1e2d40;">
+      <h3 class="text-sm font-semibold text-cyan-300 mb-4">MITRE ATT&CK Mapping</h3>
+      <div class="space-y-2">${mitreRows}</div>
+      <p class="text-xs text-slate-500 mt-4">Ask Claude Code: "Map this full attack to the MITRE ATT&CK framework kill chain — from initial recon to lateral movement"</p>
+    </div>`;
+
+  setTabPanels([rawTab, alertTab, tlTab, mitreTab]);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// C2 — CVE ANALYZER
+// ══════════════════════════════════════════════════════════════════════════════
+function renderC2(data) {
+  buildTabs(['🗃 CVE Database', '🔬 Log4Shell Detector', '📊 CVSS Risk']);
+
+  // Tab 0: CVE cards
+  const cveCards = data.cves.map(c => {
+    const color = c.cvss >= 9 ? '#ef4444' : c.cvss >= 7 ? '#f59e0b' : '#a855f7';
+    const bar   = Math.round(c.cvss * 10);
+    return `
+      <div class="rounded-xl p-5 sev-${c.severity.toLowerCase()}" style="background:#0d1117;border:1px solid #1e2d40;">
+        <div class="flex items-start justify-between gap-4 mb-3">
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              ${severityBadge(c.severity)}
+              <span class="font-mono text-xs text-slate-500">${escHtml(c.id)}</span>
+              <span class="text-sm font-bold text-white">${escHtml(c.name)}</span>
+              <span class="text-xs text-slate-500">${c.year}</span>
+            </div>
+            <p class="text-xs text-slate-400">${escHtml(c.affected)}</p>
+          </div>
+          <div class="text-right flex-shrink-0">
+            <div class="text-2xl font-black" style="color:${color}">${c.cvss}</div>
+            <div class="text-xs text-slate-500">CVSS</div>
+          </div>
+        </div>
+        <div class="w-full rounded-full h-1.5 mb-3" style="background:#1e2d40;">
+          <div class="h-1.5 rounded-full" style="width:${bar}%;background:${color};box-shadow:0 0 8px ${color}88;"></div>
+        </div>
+        <p class="text-xs text-slate-400 mb-2"><span class="text-red-400 font-semibold">Root Cause:</span> ${escHtml(c.root_cause)}</p>
+        <p class="text-xs font-mono text-amber-300 mb-2">Payload: ${escHtml(c.payload)}</p>
+        <p class="text-xs text-emerald-400"><span class="font-semibold">Fix:</span> ${escHtml(c.fix)}</p>
+        <p class="text-xs text-cyan-400 mt-1 italic">Lesson: ${escHtml(c.lesson)}</p>
+      </div>`;
+  }).join('');
+  const cveTab = `<div class="space-y-4">${cveCards}</div>`;
+
+  // Tab 1: scanner
+  const scanRows = data.scan_results.map(r =>
+    `<div class="font-mono text-xs py-1.5 px-2 rounded flex items-center gap-3 ${r.flagged ? 'log-danger' : 'log-normal'}" style="background:${r.flagged ? 'rgba(239,68,68,0.06)' : 'transparent'};">
+      <span class="w-5 text-center">${r.flagged ? '🚨' : '✓'}</span>
+      <span class="flex-1 truncate">${escHtml(r.request)}</span>
+      ${r.flagged ? '<span class="text-red-400 text-xs font-bold ml-auto flex-shrink-0">BLOCKED</span>' : ''}
+    </div>`
+  ).join('');
+  const scanTab = terminalWrap('Log4Shell Real-Time Scanner',
+    `<p class="text-xs text-slate-500 mb-3">Scanning ${data.scan_results.length} HTTP requests for Log4Shell (${data.cves[0].id}) exploit patterns…</p>
+     <div class="space-y-1">${scanRows}</div>
+     <p class="text-xs text-slate-500 mt-3">Patterns: basic JNDI, URL-encoded, case-manipulation, double-colon bypass</p>`);
+
+  // Tab 2: CVSS chart (pure CSS)
+  const chartBars = data.cves.map(c => {
+    const color = c.cvss >= 9 ? '#ef4444' : c.cvss >= 7 ? '#f59e0b' : '#a855f7';
+    const h = Math.round(c.cvss * 14);
+    return `
+      <div class="flex flex-col items-center gap-2" style="flex:1;">
+        <span class="text-sm font-bold" style="color:${color}">${c.cvss}</span>
+        <div class="w-full rounded-t" style="height:${h}px;background:linear-gradient(to top,${color}88,${color}22);border:1px solid ${color}44;"></div>
+        <span class="text-xs text-slate-500 text-center leading-tight">${escHtml(c.name)}</span>
+        <span class="text-xs text-slate-600">${c.year}</span>
+      </div>`;
+  }).join('');
+  const chartTab = `
+    <div class="rounded-xl p-6" style="background:#0d1117;border:1px solid #1e2d40;">
+      <h3 class="text-sm font-semibold text-cyan-300 mb-6">CVSS Severity Comparison</h3>
+      <div class="flex items-end gap-4 h-48 px-4">${chartBars}</div>
+      <div class="flex justify-center gap-6 mt-4 text-xs">
+        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm inline-block" style="background:#ef4444"></span>Critical (9–10)</span>
+        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm inline-block" style="background:#f59e0b"></span>High (7–8.9)</span>
+        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-sm inline-block" style="background:#a855f7"></span>Medium (4–6.9)</span>
+      </div>
+    </div>`;
+
+  setTabPanels([cveTab, scanTab, chartTab]);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// C3 — THREAT MODELER
+// ══════════════════════════════════════════════════════════════════════════════
+function renderC3(data) {
+  buildTabs(['🏛 Architecture', '⚔️ STRIDE Threats', '🌳 Attack Tree', '🔧 Top Fixes']);
+
+  // Tab 0: architecture
+  const archTab = terminalWrap('system_architecture.txt',
+    `<pre class="text-xs text-emerald-300 leading-relaxed">${escHtml(data.architecture)}</pre>`);
+
+  // Tab 1: STRIDE
+  const colorMap = {blue:'#3b82f6',orange:'#f59e0b',purple:'#a855f7',yellow:'#eab308',red:'#ef4444'};
+  const thrCards = data.threats.map(t => {
+    const col = colorMap[t.color] || '#64748b';
+    return `
+      <div class="rounded-xl p-4 flex gap-4" style="background:#0d1117;border:1px solid #1e2d40;border-left:3px solid ${col};">
+        <div class="flex-shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-sm font-black"
+             style="background:${col}22;color:${col};border:1px solid ${col}44;">${escHtml(t.letter)}</div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2 mb-1 flex-wrap">
+            ${severityBadge(t.risk)}
+            <span class="text-sm font-semibold text-slate-200">${escHtml(t.title)}</span>
+            <span class="text-xs ml-auto text-slate-500">${escHtml(t.category)}</span>
+          </div>
+          <p class="text-xs text-slate-400 mb-2">${escHtml(t.attack)}</p>
+          <p class="text-xs text-emerald-400"><span class="font-semibold">Fix: </span>${escHtml(t.fix)}</p>
+        </div>
+      </div>`;
+  }).join('');
+  const strideTab = `<div class="space-y-3">${thrCards}</div>`;
+
+  // Tab 2: attack tree
+  const indents = {'0':'','1':'  ├─ ','2':'  │   '};
+  const treeLines = data.attack_tree.map(n => {
+    const prefix = n.depth === 0 ? '' : n.depth === 1 ? '├─ ' : '│   ├─ ';
+    const col = {critical:'#ef4444',danger:'#f59e0b',warn:'#a855f7',normal:'#64748b'}[n.severity];
+    const indent = '    '.repeat(n.depth);
+    return `<div class="tree-node py-0.5" style="color:${col};">${escHtml(indent + prefix + n.text)}</div>`;
+  }).join('');
+  const treeTab = terminalWrap('attack_tree.txt — Goal: Read any student\'s grade',
+    `<div>${treeLines}</div>`);
+
+  // Tab 3: top fixes
+  const topThreats = [...data.threats].sort((a,b) => b.cvss - a.cvss).slice(0,3);
+  const fixCards = topThreats.map((t, i) => `
+    <div class="rounded-xl p-4" style="background:#0d1117;border:1px solid #1e2d40;">
+      <div class="flex items-start gap-3">
+        <div class="w-7 h-7 rounded-full flex items-center justify-center text-sm font-black flex-shrink-0"
+             style="background:rgba(0,212,255,0.15);color:var(--cyan);border:1px solid rgba(0,212,255,0.3);">${i+1}</div>
+        <div>
+          <div class="flex items-center gap-2 mb-1">${severityBadge(t.risk)}<span class="text-sm font-semibold text-white">${escHtml(t.category)}</span></div>
+          <p class="text-xs text-slate-400 mb-2">${escHtml(t.title)}</p>
+          <p class="text-xs text-emerald-400 font-medium">${escHtml(t.fix)}</p>
+        </div>
+      </div>
+    </div>`).join('');
+  const fixTab = `
+    <div class="space-y-3">
+      <p class="text-xs text-slate-500 mb-3">Ranked by: risk severity × ease of implementation</p>
+      ${fixCards}
+    </div>`;
+
+  setTabPanels([archTab, strideTab, treeTab, fixTab]);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// C4 — PACKET DECODER
+// ══════════════════════════════════════════════════════════════════════════════
+function renderC4(data) {
+  buildTabs(['📦 DNS Packet', '🔐 JWT Decode', '🚨 Anomaly Detection']);
+
+  // Tab 0: DNS decode
+  const fieldRows = data.dns_fields.map(f =>
+    `<tr class="border-b" style="border-color:#1e2d40;">
+       <td class="py-2 pr-4 font-mono text-xs text-slate-500">${escHtml(f.offset)}</td>
+       <td class="py-2 pr-4 text-xs font-semibold text-cyan-300">${escHtml(f.field)}</td>
+       <td class="py-2 pr-4 font-mono text-xs text-amber-300">${escHtml(f.value)}</td>
+       <td class="py-2 text-xs text-slate-400">${escHtml(f.note)}</td>
+     </tr>`
+  ).join('');
+  const dnsTab = `
+    <div class="space-y-4">
+      ${terminalWrap('Raw hex (UDP port 53)', `<div class="text-xs font-mono text-emerald-400 break-all">${escHtml(data.dns_hex)}</div>`)}
+      <div class="rounded-xl p-5" style="background:#0d1117;border:1px solid #1e2d40;">
+        <h3 class="text-sm font-semibold text-cyan-300 mb-4">Decoded: RFC 1035 DNS Query</h3>
+        <table class="w-full"><tbody>${fieldRows}</tbody></table>
+      </div>
+    </div>`;
+
+  // Tab 1: JWT
+  const jwtCards = data.jwt_parts.map(p => `
+    <div class="rounded-lg p-3" style="background:#070b14;border:1px solid #1e2d40;">
+      <div class="text-xs font-semibold text-cyan-400 mb-2">${escHtml(p.label)}</div>
+      <div class="font-mono text-xs text-slate-500 mb-1 break-all">${escHtml(p.raw)}</div>
+      <div class="font-mono text-xs text-emerald-300 break-all">${escHtml(p.decoded)}</div>
+    </div>`).join('');
+  const jwtTab = `
+    <div class="rounded-xl p-5" style="background:#0d1117;border:1px solid #1e2d40;">
+      <h3 class="text-sm font-semibold text-cyan-300 mb-4">JWT Decode — No Crypto Needed</h3>
+      <div class="space-y-3 mb-4">${jwtCards}</div>
+      <div class="rounded-lg p-3" style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.3);">
+        <p class="text-xs text-red-400 font-semibold">⚠ Vulnerability</p>
+        <p class="text-xs text-slate-300 mt-1">Role field is in the JWT payload — decoded with base64 (not encrypted). An attacker changes "student" → "admin", re-signs with a weak/guessed secret.</p>
+      </div>
+    </div>`;
+
+  // Tab 2: anomaly
+  const s = data.suspicious;
+  const anomalyTab = `
+    <div class="space-y-4">
+      ${terminalWrap('Suspicious HTTP Request',
+        `<div class="text-xs font-mono space-y-1">
+           <div class="text-red-400">${escHtml(s.request)}</div>
+           <div class="text-amber-300 mt-2">Decoded: ${escHtml(s.decoded)}</div>
+           <div class="text-slate-500 mt-1">User-Agent: ${escHtml(s.ua)}</div>
+         </div>`)}
+      <div class="rounded-xl p-5" style="background:#0d1117;border:1px solid #1e2d40;">
+        <h3 class="text-sm font-semibold text-red-400 mb-3">Findings</h3>
+        <div class="space-y-2">
+          ${s.findings.map(f =>
+            `<div class="flex gap-2 text-sm"><span class="text-red-400">→</span><span class="text-slate-300">${escHtml(f)}</span></div>`
+          ).join('')}
+        </div>
+      </div>
+    </div>`;
+
+  setTabPanels([dnsTab, jwtTab, anomalyTab]);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// C5 — CTF SOLVER
+// ══════════════════════════════════════════════════════════════════════════════
+function renderC5(data) {
+  buildTabs(['🏆 Challenges', '🔄 Caesar Solve', '🔑 JWT Forge']);
+
+  // Tab 0: challenge cards
+  const diffColor = {Easy:'#10b981',Medium:'#f59e0b',Hard:'#ef4444'};
+  const chalCards = data.challenges.map(c => `
+    <div class="rounded-xl p-5" style="background:#0d1117;border:1px solid #1e2d40;">
+      <div class="flex items-start justify-between mb-3">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <span class="text-lg font-black text-cyan-300">#${c.id}</span>
+            <span class="font-bold text-white text-sm">${escHtml(c.title)}</span>
+          </div>
+          <div class="flex gap-2">
+            <span class="text-xs px-2 py-0.5 rounded" style="background:${diffColor[c.difficulty]}22;color:${diffColor[c.difficulty]};border:1px solid ${diffColor[c.difficulty]}44;">${escHtml(c.difficulty)}</span>
+            <span class="badge-info text-xs px-2 py-0.5 rounded">${escHtml(c.category)}</span>
+          </div>
+        </div>
+      </div>
+      <div class="space-y-2 text-xs">
+        <div class="font-mono text-amber-300 bg-black bg-opacity-40 px-3 py-2 rounded break-all">${escHtml(c.ciphertext)}</div>
+        <p><span class="text-slate-500">Hint:</span> <span class="text-slate-300">${escHtml(c.hint)}</span></p>
+        <p><span class="text-slate-500">Technique:</span> <span class="text-cyan-400">${escHtml(c.technique)}</span></p>
+        <p class="text-emerald-400"><span class="font-semibold">Solution:</span> ${escHtml(c.solve_desc)}</p>
+        <p class="text-slate-500 italic">Real-world: ${escHtml(c.real_world)}</p>
+      </div>
+    </div>`).join('');
+  const chalTab = `<div class="space-y-4">${chalCards}</div>`;
+
+  // Tab 1: caesar brute force
+  const found = data.caesar_results.find(r => r.found);
+  const caesarRows = data.caesar_results
+    .filter(r => r.found || [0, 3, 13].includes(r.shift))
+    .map(r => `
+      <div class="font-mono text-xs flex items-center gap-4 py-1 ${r.found ? 'text-emerald-400' : 'text-slate-600'}">
+        <span class="w-8 text-right">ROT-${r.shift}</span>
+        <span class="flex-1">${escHtml(r.text)}</span>
+        ${r.found ? '<span class="text-emerald-400 font-bold">← FLAG</span>' : ''}
+      </div>`).join('');
+  const caesarTab = terminalWrap('Caesar Cipher Brute Force — trying all 26 shifts',
+    `${caesarRows}
+     <div class="mt-3 pt-3 text-xs text-emerald-400" style="border-top:1px solid #1e2d40;">
+       ✓ Found at ROT-${found?.shift}: <span class="text-white font-semibold">${escHtml(found?.text || '')}</span>
+     </div>`);
+
+  // Tab 2: JWT forge
+  const j = data.jwt;
+  const jwtForgeTab = `
+    <div class="space-y-4">
+      ${terminalWrap('JWT Forgery — Known Weak Secret',
+        `<div class="text-xs font-mono space-y-3">
+           <div><span class="text-slate-500">Step 1 — Original JWT payload:</span><br>
+             <span class="text-slate-400">${escHtml(j.payload_before)}</span></div>
+           <div><span class="text-slate-500">Step 2 — Tampered payload (role → admin):</span><br>
+             <span class="text-amber-300">${escHtml(j.payload_after)}</span></div>
+           <div><span class="text-slate-500">Step 3 — Re-signed with secret "${j.secret_used}":</span><br>
+             <span class="text-emerald-400 break-all">${escHtml(j.forged)}</span></div>
+         </div>`)}
+      <div class="rounded-xl p-4" style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.3);">
+        <p class="text-red-400 font-semibold text-sm mb-2">Result: Admin access granted — no password required</p>
+        <div class="space-y-1 text-xs text-slate-300">
+          <p>✗ JWT role in payload — client-controlled</p>
+          <p>✗ Weak dictionary secret — brutable in seconds</p>
+          <p>✓ Fix: validate role from DB per request, use 256-bit random secret</p>
+        </div>
+      </div>
+    </div>`;
+
+  setTabPanels([chalTab, caesarTab, jwtForgeTab]);
+}
+</script>
+</body>
+</html>

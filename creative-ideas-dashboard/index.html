@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-Powered Security Ideas — Interactive Demo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #0077b6;
+            --primary-bright: #0096d4;
+            --secondary: #c9184a;
+            --page-top: #f8fafc;
+            --page-bottom: #e8eef5;
+            --header-mid: #e2e8f0;
+            --text: #0f172a;
+            --text-secondary: #475569;
+            --border: #cbd5e1;
+            --card-bg: #ffffff;
+            --card-shadow: rgba(15, 23, 42, 0.06);
+            --text-on-accent: #ffffff;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--page-top) 0%, var(--page-bottom) 100%);
+            color: var(--text);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        header {
+            background: linear-gradient(135deg, #ffffff 0%, var(--header-mid) 100%);
+            border-bottom: 2px solid var(--primary);
+            padding: 2rem;
+            text-align: center;
+            box-shadow: 0 1px 3px var(--card-shadow);
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            color: var(--primary);
+        }
+
+        .subtitle {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .search-section {
+            margin-bottom: 2rem;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            background: var(--card-bg);
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 1rem;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0, 119, 182, 0.2);
+        }
+
+        .category-tabs {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .tab-btn {
+            padding: 0.75rem 1.5rem;
+            border: 2px solid var(--border);
+            background: transparent;
+            color: var(--text);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 600;
+        }
+
+        .tab-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, var(--primary-bright), var(--secondary));
+            border-color: transparent;
+            color: var(--text-on-accent);
+        }
+
+        .ideas-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 2rem;
+            margin-bottom: 3rem;
+        }
+
+        .idea-card {
+            background: var(--card-bg);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 8px var(--card-shadow);
+        }
+
+        .idea-card:hover {
+            border-color: var(--primary);
+            transform: translateY(-5px);
+            box-shadow: 0 12px 32px rgba(0, 119, 182, 0.15);
+        }
+
+        .idea-number {
+            display: inline-block;
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--primary-bright), var(--secondary));
+            color: var(--text-on-accent);
+            border-radius: 50%;
+            text-align: center;
+            line-height: 36px;
+            font-weight: bold;
+            margin-bottom: 1rem;
+        }
+
+        .idea-category {
+            display: inline-block;
+            padding: 0.4rem 0.8rem;
+            background: rgba(0, 119, 182, 0.1);
+            border: 1px solid var(--primary);
+            border-radius: 20px;
+            color: var(--primary);
+            font-size: 0.8rem;
+            font-weight: 600;
+            margin-bottom: 0.75rem;
+            margin-left: 0.5rem;
+        }
+
+        .idea-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+            color: var(--primary);
+        }
+
+        .idea-problem {
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            margin-bottom: 1rem;
+        }
+
+        .view-details-btn {
+            display: inline-block;
+            margin-top: 1rem;
+            padding: 0.6rem 1.2rem;
+            background: linear-gradient(135deg, var(--primary), var(--primary-bright));
+            color: var(--text-on-accent);
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .view-details-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 5px 15px rgba(0, 119, 182, 0.35);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.45);
+            backdrop-filter: blur(5px);
+        }
+
+        .modal.show {
+            display: block;
+        }
+
+        .modal-content {
+            background: var(--card-bg);
+            margin: 5% auto;
+            padding: 2rem;
+            border: 2px solid var(--primary);
+            width: 90%;
+            max-width: 900px;
+            border-radius: 12px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 25px 50px rgba(15, 23, 42, 0.15);
+        }
+
+        .close-btn {
+            color: var(--text);
+            float: right;
+            font-size: 2rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .close-btn:hover {
+            color: var(--primary);
+        }
+
+        .modal h2 {
+            color: var(--primary);
+            margin-bottom: 1rem;
+        }
+
+        .modal h3 {
+            color: var(--secondary);
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .code-block {
+            background: #f1f5f9;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 1rem;
+            margin: 1rem 0;
+            position: relative;
+        }
+
+        .code-block pre {
+            color: #0f766e;
+            font-size: 0.85rem;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.5rem;
+            right: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: var(--primary);
+            color: var(--text-on-accent);
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.8rem;
+        }
+
+        .copy-btn:hover {
+            background: var(--secondary);
+            color: var(--text-on-accent);
+        }
+
+        footer {
+            background: linear-gradient(135deg, #ffffff 0%, var(--header-mid) 100%);
+            border-top: 2px solid var(--primary);
+            padding: 2rem;
+            text-align: center;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🚀 AI-Powered Security Ideas</h1>
+        <p class="subtitle">25 Creative Ideas for Teaching Network Security with Claude & Cursor</p>
+    </header>
+
+    <div class="container">
+        <div class="search-section">
+            <input type="text" id="searchInput" placeholder="Search ideas (e.g., 'malware', 'cryptography', 'exploit')...">
+        </div>
+
+        <div class="category-tabs">
+            <button class="tab-btn active" data-category="all">All Ideas</button>
+            <button class="tab-btn" data-category="visual">Visual Analysis</button>
+            <button class="tab-btn" data-category="crypto">Cryptography</button>
+            <button class="tab-btn" data-category="attack">Attack Simulation</button>
+            <button class="tab-btn" data-category="forensics">Forensics</button>
+            <button class="tab-btn" data-category="interactive">Interactive</button>
+            <button class="tab-btn" data-category="orchestration">AI Orchestration</button>
+            <button class="tab-btn" data-category="strategic">Strategic</button>
+        </div>
+
+        <div class="ideas-grid" id="ideasGrid"></div>
+    </div>
+
+    <div class="modal" id="ideaModal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <div id="modalBody"></div>
+        </div>
+    </div>
+
+    <footer>
+        <p>Transform security education with AI • Create interactive demos in minutes</p>
+    </footer>
+
+    <script>
+        // All data is defined first, outside any functions
+        const allIdeas = [
+            {id: 1, number: 1, title: "Network Topology Vulnerability Scanner", category: "visual", problem: "Students struggle to identify security issues in network designs.", tags: ["Network Design", "Visualization"], impact: "high", description: "Upload network diagram showing VLANs, firewalls, servers. Claude identifies: Missing segmentation, single points of failure, unprotected data flows, DMZ bypass possibilities, lateral movement paths.", prompt: "Analyze this network diagram and identify attack paths from Internet to Database, where workstations could pivot, which services lack firewall rules, and where DLP should be added.", benefits: ["Students see consequences instantly", "Identifies hidden attack paths", "Makes security tangible"], timeToRun: "5-10 minutes", toolsNeeded: ["Claude", "Network diagram"]},
+            {id: 2, number: 2, title: "Firewall Rule Analysis & Optimization", category: "visual", problem: "Students don't understand firewall rule interaction or unintended permissions.", tags: ["Firewall Config", "Rule Analysis"], impact: "high", description: "Paste firewall rules (iptables, AWS). Claude analyzes for: Conflicting rules, overly permissive rules, dead rules, unintended traffic.", prompt: "Review these firewall rules for security issues and identify conflicting or overly permissive access.", benefits: ["Shows rule order matters", "Reveals permissive rules override restrictions", "Teaches least privilege"], timeToRun: "5-10 minutes", toolsNeeded: ["Claude", "Firewall rules"]},
+            {id: 3, number: 3, title: "STRIDE Threat Modeling Generator", category: "visual", problem: "STRIDE threat modeling is laborious; students don't see full threat landscape.", tags: ["Threat Modeling", "STRIDE"], impact: "critical", description: "Describe system architecture. Claude generates: STRIDE model, data flow diagrams, threat tables, attack trees, prioritized mitigations.", prompt: "Generate a STRIDE threat model for: Frontend React, Backend Node.js (private VPC), Database PostgreSQL, S3 storage, Redis cache. Show top 5 attack vectors.", benefits: ["Threat modeling in minutes, not days", "Comprehensive threat coverage", "Prioritized mitigations"], timeToRun: "15 minutes", toolsNeeded: ["Claude", "Architecture description"]},
+            {id: 4, number: 4, title: "Cryptanalysis Workshop: Break Weak Crypto", category: "crypto", problem: "Students learn theory but don't see why weak crypto fails.", tags: ["Cryptography", "Code Breaking"], impact: "critical", description: "Claude provides weak encryption. Students break it with guidance: ROT13 (25 shifts), XOR (frequency analysis), MD5 (rainbow tables), weak RSA (factoring).", prompt: "I have this encrypted message: 'Gur dhrpx oebja sbk...'. Can you break this cipher? Explain why it's weak.", benefits: ["Weak crypto is BROKEN, not slow", "Hands-on experience", "Memorable learning"], timeToRun: "5-15 minutes", toolsNeeded: ["Claude", "Cipher text"]},
+            {id: 5, number: 5, title: "Quantum-Safe Cryptography Migration", category: "crypto", problem: "Students don't understand post-quantum threat or migration complexity.", tags: ["Quantum Computing", "Migration"], impact: "medium", description: "Describe crypto stack. Claude generates: quantum attack timeline, migration roadmap, crypto-agility test matrix, hybrid approach, cost-benefit.", prompt: "Our company uses RSA-2048 (TLS), ECDSA (JWT), SHA-256. When do these become vulnerable to quantum? What's optimal migration order?", benefits: ["Makes quantum threat concrete", "Real migration challenges", "Teaches crypto-agility"], timeToRun: "10 minutes", toolsNeeded: ["Claude", "Crypto inventory"]},
+            {id: 6, number: 6, title: "Digital Signature Verification", category: "crypto", problem: "Students don't understand how digital signatures prevent tampering.", tags: ["Digital Signatures", "Integrity"], impact: "high", description: "Interactive demo: Sign document with private key, verify signature, attempt tampering, show detection of ANY change (even 1 bit changes hash).", prompt: "Can you sign 'Alice transfers $100 to Bob', show the signature, then show what happens if I change it to $1000?", benefits: ["Students FEEL the security", "Try to cheat and can't", "Immutability becomes real"], timeToRun: "5-10 minutes", toolsNeeded: ["Claude", "Message to sign"]},
+            {id: 7, number: 7, title: "PKI Certificate Forensics", category: "crypto", problem: "Students don't understand certificate chains or spot bad certificates.", tags: ["SSL/TLS", "PKI"], impact: "medium", description: "Fetch real SSL certificates from websites. Analyze: chain (leaf → intermediate → root), signature validation, key size, expiration, extensions.", prompt: "Analyze the SSL certificate for example.com: Is it valid? What's the chain? Any security weaknesses?", benefits: ["Learn to verify trust chains", "Don't click 'Yes' on cert warnings", "Understand PKI"], timeToRun: "5-10 minutes", toolsNeeded: ["Claude", "Website URL"]},
+            {id: 8, number: 8, title: "Supply Chain Attack Simulator", category: "attack", problem: "Students don't understand software supply chain risks.", tags: ["Supply Chain", "Dependency"], impact: "critical", description: "Given software stack (npm, pip, Docker). Claude identifies: popular packages with small teams, recent changes, transitive dependencies, vulnerabilities, attack scenarios.", prompt: "Tech stack: React, lodash, axios + Express, mongoose, JWT + MongoDB, Docker, Kubernetes. Where are weakest links? Show realistic attack.", benefits: ["Risks become concrete and scary", "Understand cascading failures", "Real threat actor techniques"], timeToRun: "10-15 minutes", toolsNeeded: ["Claude", "Dependencies list"]},
+            {id: 9, number: 9, title: "Social Engineering Scripts", category: "attack", problem: "Students don't understand phishing/pretexting/manipulation techniques.", tags: ["Social Engineering", "Phishing"], impact: "high", description: "Generate realistic scenarios: Phishing emails (tailored to industry), pretexting scripts (phone calls), watering hole campaigns, business email compromise.", prompt: "Generate a phishing email for financial company employees claiming password expiration. Link to fake login. Then identify the red flags.", benefits: ["See realistic attacks", "Learn to spot them", "Understand attacker psychology"], timeToRun: "10 minutes", toolsNeeded: ["Claude", "Target company info"]},
+            {id: 10, number: 10, title: "Privilege Escalation Path Finder", category: "attack", problem: "Students don't understand how attackers move laterally.", tags: ["Privilege Escalation", "Post-Exploitation"], impact: "critical", description: "Given system state: permissions, software, services. Claude identifies: immediate vectors, chained attacks, ALL possible paths to admin/root, most reliable vectors, timeline.", prompt: "Current user: contractor (non-admin). OS: Windows 10. Java 8 (UnixPrintSpooler CVE), Python, VS Code. Backup file: world-readable with domain admin creds. How escalate to system admin?", benefits: ["See attackers chain weaknesses", "Not just brute force", "Real escalation chains"], timeToRun: "10 minutes", toolsNeeded: ["Claude", "System state details"]},
+            {id: 11, number: 11, title: "Container Escape Simulation", category: "attack", problem: "Students think Docker is secure, but misconfigurations are dangerous.", tags: ["Docker", "Container Security"], impact: "high", description: "Given Dockerfile/docker-compose, identify: running as root, mounted host volumes, no resource limits, privileged mode, overly permissive capabilities, unpatched images, escape vectors.", prompt: "Review Dockerfile for security: FROM ubuntu:14.04. RUN chmod 777 /root. docker run --privileged -v /:/host. What could go wrong?", benefits: ["Container security tangible", "Escape scenarios made scary", "Real misconfiguration"], timeToRun: "5-10 minutes", toolsNeeded: ["Claude", "Dockerfile/compose"]},
+            {id: 12, number: 12, title: "Ransomware Impact Simulator", category: "attack", problem: "Students don't understand business impact of ransomware.", tags: ["Ransomware", "Business Impact"], impact: "critical", description: "Describe organization (size, criticality, systems). Simulate attack: timeline of compromise, cascading failures, financial impact, decision trees, long-term consequences.", prompt: "Simulate ransomware on our company: 500 employees, $50M revenue. Systems: CRM, ERP, Email, Servers. Backups: Daily (on network). RTO: 1 hour. Show impact hour by hour.", benefits: ["Ransomware as business decision", "Real financial impact", "Backup strategy matters"], timeToRun: "15 minutes", toolsNeeded: ["Claude", "Company info"]},
+            {id: 13, number: 13, title: "Vulnerability Exploit Chain Mapper", category: "forensics", problem: "Students don't understand how CVEs are chained in real exploits.", tags: ["CVE", "Exploitation"], impact: "high", description: "Give 3-5 related CVEs. Claude maps: which gets initial access, which escalates, which enables lateral movement, which enables persistence, timeline.", prompt: "How are these CVEs chained? CVE-2024-3192 (redirect), CVE-2024-5821 (SQL injection), CVE-2024-7659 (stored XSS), CVE-2024-9101 (privilege escalation), CVE-2024-2047 (weak hashing). Show full chain.", benefits: ["Separate vulns become full attack", "Real exploit development", "Defense prioritization"], timeToRun: "10-15 minutes", toolsNeeded: ["Claude", "CVE list"]},
+            {id: 14, number: 14, title: "Malware Behavior Analysis", category: "forensics", problem: "Students don't know how to analyze or identify malware.", tags: ["Malware Analysis", "Behavioral Analysis"], impact: "high", description: "Paste malware analysis output (hybrid-analysis, VirusTotal). Claude analyzes: family classification, behavioral patterns, evasion techniques, attribution clues, threat actor.", prompt: "Analyze: Binary modifies MBR, creates service 'WindowsUpdate32', connects to C2, uses RC4 'KopiMalware2024', disables Task Manager, timezone UTC+7, Vietnamese strings. What is it? Who made it?", benefits: ["Analysis isn't magic", "Pattern recognition", "Threat intelligence"], timeToRun: "10-15 minutes", toolsNeeded: ["Claude", "Malware output"]},
+            {id: 15, number: 15, title: "Security Configuration Hardening", category: "forensics", problem: "Students don't know how to secure systems; configs overwhelming.", tags: ["Configuration", "Hardening"], impact: "high", description: "Paste config (nginx, Docker, AWS, Kubernetes). Claude generates: hardened version with explanations, ranked by impact, before/after comparison, functionality warnings.", prompt: "Harden this nginx config for production:\nserver { listen 80; location / { proxy_pass http://backend; } }", benefits: ["Security becomes actionable", "Not abstract", "Copy-paste ready"], timeToRun: "10 minutes", toolsNeeded: ["Claude", "Config file"]},
+            {id: 16, number: 16, title: "Incident Timeline Reconstruction", category: "forensics", problem: "Students don't know how to investigate a breach.", tags: ["Incident Response", "Forensics"], impact: "critical", description: "Paste fragmented logs (firewall, auth, app, DNS). Claude reconstructs: chronological timeline, log gaps, attacker objectives, likely stolen data, investigation focus.", prompt: "Reconstruct attack from logs: [Mixed firewall, auth, app, DNS logs]. What happened? What data stolen? Where are gaps?", benefits: ["Forensics is pattern matching", "Investigation methodology", "Real incident response"], timeToRun: "15-20 minutes", toolsNeeded: ["Claude", "Log collection"]},
+            {id: 17, number: 17, title: "Zero-Trust Architecture Design", category: "forensics", problem: "Students don't understand moving from perimeter to zero-trust.", tags: ["Zero-Trust", "Architecture"], impact: "medium", description: "Describe current architecture. Claude generates: zero-trust design, changes needed (identity, encryption, monitoring), phased migration, least-privilege policies.", prompt: "Design zero-trust: 500 employees (on-site + remote), 50 on-prem servers, 10 cloud apps (AWS), file servers, legacy systems, different identity systems.", benefits: ["Security as journey", "Practicality matters", "Phased approach"], timeToRun: "15 minutes", toolsNeeded: ["Claude", "Architecture description"]},
+            {id: 18, number: 18, title: "DNS Hijacking & MITM Demonstration", category: "interactive", problem: "Students don't understand DNS spoofing or man-in-the-middle attacks.", tags: ["DNS", "MITM"], impact: "high", description: "Explain DNS step-by-step: how queries work, how attackers intercept, consequences (phishing, malware), defenses (DNSSEC, encrypted DNS).", prompt: "Show how attacker hijacks DNS. What happens when I visit example.com? How do I defend?", benefits: ["Network attacks visualized", "Less mysterious", "Real threat"], timeToRun: "5-10 minutes", toolsNeeded: ["Claude"]},
+            {id: 19, number: 19, title: "Password Cracking Speed Demo", category: "interactive", problem: "Students use weak passwords; don't understand cracking speeds.", tags: ["Passwords", "Hashing"], impact: "medium", description: "Demonstrate crack time for: simple (seconds), 8-char (minutes), 12-char random (years), 16+ with special (centuries), rate-limiting (impossible).", prompt: "How long to crack: 'password123', 'P@ssw0rd!2024', 'horse battery staple correct elephant'?", benefits: ["Policies tangible", "Why length matters", "Math-based understanding"], timeToRun: "5 minutes", toolsNeeded: ["Claude"]},
+            {id: 20, number: 20, title: "OWASP Top 10 Exploit Lab", category: "interactive", problem: "Knowing about vulns ≠ understanding them.", tags: ["OWASP", "Vulnerabilities"], impact: "critical", description: "Provide vulnerable code. Student tries exploitation, Claude shows what happens, explains why vulnerable, shows secure version.", prompt: "Show exploitation of broken access control, then show secure version:\n@app.route('/user/<user_id>/profile')\ndef view_profile(user_id):\n    user = User.query.get(user_id)\n    return render_template('profile.html', user=user)", benefits: ["Exploit and defend same demo", "Concepts stick", "Hands-on"], timeToRun: "10-15 minutes", toolsNeeded: ["Claude"]},
+            {id: 21, number: 21, title: "Multi-Tool Incident Response", category: "orchestration", problem: "Real incidents require coordinating many tools; students don't see how.", tags: ["Incident Response", "Tool Orchestration"], impact: "critical", description: "Single prompt orchestrates MCPs: Wazuh (SIEM), VirusTotal (reputation), Shodan (services), Nuclei (scanning), YARA (malware), Semgrep (code).", prompt: "IP 203.0.113.100 accessed with SQL injection, downloaded user data, contacted suspicious domain. Investigate fully.", benefits: ["Multi-tool orchestration", "Security isn't siloed", "Real incident response"], timeToRun: "15-20 minutes", toolsNeeded: ["Claude", "Multiple MCPs"]},
+            {id: 22, number: 22, title: "Security Metrics & KPI Dashboard", category: "orchestration", problem: "Security teams struggle to measure what matters.", tags: ["Metrics", "KPI"], impact: "medium", description: "Describe security program. Claude generates: key metrics, measurement methods, targets, dashboards, automated collection.", prompt: "Program: Vulnerability scanning (Nuclei), code scanning (Semgrep), SIEM (Wazuh), endpoint protection, security training. What metrics track?", benefits: ["Becomes measurable", "Can't improve what unmeasured", "Executive communication"], timeToRun: "15 minutes", toolsNeeded: ["Claude"]},
+            {id: 23, number: 23, title: "Red Team Vs Blue Team Exercise", category: "strategic", problem: "War games expensive; students don't see both sides.", tags: ["Red Team", "Blue Team"], impact: "high", description: "Simulate both teams: Red team attack strategy, blue team defense, decision-making, realistic escalation, mutual learning.", prompt: "Healthcare org red vs blue: Red goal steal patient records, blue goal prevent breach. Show both strategies hour by hour.", benefits: ["See both perspectives", "Understanding mutual", "Real-world thinking"], timeToRun: "20-30 minutes", toolsNeeded: ["Claude"]},
+            {id: 24, number: 24, title: "Compliance & Risk Scorecard", category: "strategic", problem: "Compliance abstract; students don't connect to real risk.", tags: ["Compliance", "Risk Management"], impact: "high", description: "Describe company (size, data, industry). Generate: applicable regulations, compliance gaps, business impact, remediation roadmap, cost-benefit.", prompt: "What compliance applies? Healthcare, 200 employees, patient records in AWS + on-prem. Risk? Must fix?", benefits: ["Becomes concrete", "Risk quantified", "Business priorities"], timeToRun: "15 minutes", toolsNeeded: ["Claude"]},
+            {id: 25, number: 25, title: "Security Culture & Training Analytics", category: "strategic", problem: "Organizations train but don't know if it works.", tags: ["Security Culture", "Training"], impact: "medium", description: "Describe training program. Claude analyzes: which modules reduce incidents, phishing click rates by group, culture improvement, ROI vs breach cost.", prompt: "Training: Annual (1hr), quarterly phishing, new hire (30min). 92% completion, 8% click rate. Working? How improve?", benefits: ["Culture measurable", "ROI demonstrated", "Behavioral change tracked"], timeToRun: "15 minutes", toolsNeeded: ["Claude"]}
+        ];
+
+        // Global state
+        let currentFilter = 'all';
+        let searchTerm = '';
+
+        // Initialize when DOM is ready
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log("DOM loaded, initializing...");
+            setupEventListeners();
+            renderIdeas();
+        });
+
+        function setupEventListeners() {
+            const searchInput = document.getElementById('searchInput');
+            const tabs = document.querySelectorAll('.tab-btn');
+            const modal = document.getElementById('ideaModal');
+            const closeBtn = document.querySelector('.close-btn');
+
+            // Search
+            if (searchInput) {
+                searchInput.addEventListener('input', function(e) {
+                    searchTerm = e.target.value.toLowerCase();
+                    renderIdeas();
+                });
+            }
+
+            // Tabs
+            tabs.forEach(tab => {
+                tab.addEventListener('click', function() {
+                    tabs.forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    currentFilter = this.dataset.category;
+                    renderIdeas();
+                });
+            });
+
+            // Close button
+            if (closeBtn) {
+                closeBtn.addEventListener('click', function() {
+                    modal.classList.remove('show');
+                });
+            }
+
+            // Close on outside click
+            if (modal) {
+                modal.addEventListener('click', function(e) {
+                    if (e.target === modal) {
+                        modal.classList.remove('show');
+                    }
+                });
+            }
+        }
+
+        function renderIdeas() {
+            const grid = document.getElementById('ideasGrid');
+            grid.innerHTML = '';
+
+            const filtered = allIdeas.filter(idea => {
+                const matchCategory = currentFilter === 'all' || idea.category === currentFilter;
+                const matchSearch = idea.title.toLowerCase().includes(searchTerm) ||
+                                   idea.problem.toLowerCase().includes(searchTerm) ||
+                                   idea.tags.some(tag => tag.toLowerCase().includes(searchTerm));
+                return matchCategory && matchSearch;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 3rem; color: var(--text-secondary);">No ideas match your search.</div>';
+                return;
+            }
+
+            filtered.forEach(idea => {
+                const card = document.createElement('div');
+                card.className = 'idea-card';
+                card.innerHTML = `
+                    <div class="idea-number">${idea.number}</div>
+                    <span class="idea-category">${idea.category.toUpperCase()}</span>
+                    <h3 class="idea-title">${idea.title}</h3>
+                    <p class="idea-problem">${idea.problem}</p>
+                    <button class="view-details-btn">View Details & Prompt →</button>
+                `;
+
+                card.addEventListener('click', function() {
+                    showModal(idea);
+                });
+
+                grid.appendChild(card);
+            });
+        }
+
+        function showModal(idea) {
+            const modal = document.getElementById('ideaModal');
+            const modalBody = document.getElementById('modalBody');
+
+            modalBody.innerHTML = `
+                <h2>${idea.title}</h2>
+                <p style="color: var(--text-secondary); margin-bottom: 1rem;">Idea #${idea.number} • ${idea.category.toUpperCase()}</p>
+                <h3>The Problem</h3>
+                <p>${idea.problem}</p>
+                <h3>How It Works</h3>
+                <p>${idea.description}</p>
+                <h3>Example Cursor Prompt</h3>
+                <div class="code-block">
+                    <button class="copy-btn" onclick="copyPrompt('${idea.prompt.replace(/'/g, "\\'")}')">COPY</button>
+                    <pre>${idea.prompt}</pre>
+                </div>
+                <h3>Why It's Brilliant</h3>
+                <ul style="margin-left: 1.5rem;">
+                    ${idea.benefits.map(b => `<li>${b}</li>`).join('')}
+                </ul>
+                <h3>Key Info</h3>
+                <p><strong>Time:</strong> ${idea.timeToRun}</p>
+                <p><strong>Tools:</strong> ${idea.toolsNeeded.join(', ')}</p>
+            `;
+
+            modal.classList.add('show');
+        }
+
+        function copyPrompt(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                alert('✓ Copied! Paste in Cursor.');
+            }).catch(() => {
+                alert('Copy failed. Try manual copy.');
+            });
+        }
+    </script>
+</body>
+</html>

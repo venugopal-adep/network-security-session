@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(/tmp/docxenv/bin/python 01_crypto_basics.py)",
+      "Bash(/tmp/docxenv/bin/python 04_modern_security.py)",
+      "Bash(/tmp/docxenv/bin/python 05_attack_defense_sim.py)",
+      "Bash(/tmp/docxenv/bin/python C1_log_detective.py)",
+      "Bash(/tmp/docxenv/bin/python C2_cve_analyzer.py)",
+      "Bash(/tmp/docxenv/bin/python C3_threat_modeler.py)",
+      "Bash(/tmp/docxenv/bin/python C4_packet_decoder.py)",
+      "Bash(/tmp/docxenv/bin/python C5_ctf_solver.py)",
+      "Bash(/tmp/docxenv/bin/python -c ' *)",
+      "Bash(/tmp/docxenv/bin/python app.py)",
+      "Bash(curl -s http://localhost:5000)",
+      "Bash(open http://localhost:5000)",
+      "Bash(open http://localhost:5001)",
+      "WebSearch",
+      "Bash(python3 -c \"import flask; print\\('Flask installed ✓'\\)\")",
+      "Bash(python3 -m http.server 5002)",
+      "Bash(curl -s http://localhost:5002/index.html)",
+      "Bash(pkill -f \"http.server 5002\")",
+      "Bash(chmod +x /Users/venugopal.adep/Venugopal/CURSOR/network-security-session/creative-ideas-dashboard/start.sh)"
+    ],
+    "additionalDirectories": [
+      "/tmp"
+    ]
+  }
+}

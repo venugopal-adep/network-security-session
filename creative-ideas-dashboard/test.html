@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test</title>
+    <style>
+        body { background: #0a0e27; color: #e0e0e0; font-family: Arial; padding: 20px; }
+        button { padding: 10px 20px; margin: 10px; background: #00d4ff; color: black; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #ff006e; }
+        #output { margin-top: 20px; padding: 20px; background: #0f1629; border: 1px solid #00d4ff; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h1>Button Test</h1>
+    <button id="testBtn">Click Me</button>
+    <button onclick="testDirect()">Direct Click</button>
+    <div id="output">Waiting for click...</div>
+
+    <script>
+        console.log("Script loaded");
+        
+        function testDirect() {
+            console.log("Direct click worked!");
+            document.getElementById("output").innerHTML = "✅ Direct click WORKED!";
+        }
+
+        window.addEventListener('DOMContentLoaded', function() {
+            console.log("DOM ready");
+            const btn = document.getElementById("testBtn");
+            if (btn) {
+                btn.addEventListener('click', function() {
+                    console.log("Button click worked!");
+                    document.getElementById("output").innerHTML = "✅ Button event listener WORKED!";
+                });
+                console.log("Event listener attached");
+            } else {
+                console.log("Button not found!");
+            }
+        });
+
+        // Also try immediate attachment
+        document.addEventListener('click', function(e) {
+            if (e.target.id === 'testBtn') {
+                console.log("Delegate click worked!");
+            }
+        });
+    </script>
+</body>
+</html>

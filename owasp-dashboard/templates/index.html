@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>OWASP Top 10 — Interactive Demo Dashboard</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+:root {
+  --bg:#f8fafc;
+  --card:#ffffff;
+  --card-muted:#f1f5f9;
+  --border:#e2e8f0;
+  --track:#e2e8f0;
+}
+body { background:var(--bg); color:#0f172a; font-family:'Segoe UI',system-ui,sans-serif; color-scheme:light; }
+::-webkit-scrollbar{width:8px} ::-webkit-scrollbar-track{background:var(--border)} ::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:4px}
+
+.terminal{ background:var(--card-muted); border:1px solid var(--border); border-radius:8px; font-family:'Cascadia Code','Fira Code',monospace; font-size:.76rem; line-height:1.7; overflow-x:auto; color:#0f172a; }
+.term-hdr{ background:#e8eef3; border-bottom:1px solid var(--border); padding:7px 14px; display:flex; align-items:center; gap:7px; }
+.dot{ width:10px;height:10px;border-radius:50%; }
+
+/* nav */
+.nav-item{ cursor:pointer; border:1px solid var(--border); border-radius:10px; transition:all .18s; background:var(--card); }
+.nav-item:hover{ border-color:#94a3b8; background:#f8fafc; }
+.nav-item.active{ background:#f1f5f9; box-shadow:0 1px 2px rgba(15,23,42,.06); }
+
+/* tabs */
+.tab-btn{ padding:5px 16px; border-radius:6px; font-size:.78rem; cursor:pointer; transition:all .15s; color:#64748b; }
+.tab-btn.active{ background:#e2e8f0; color:#0f172a; font-weight:600; }
+.tab-btn:hover:not(.active){ color:#334155; }
+
+/* risk meter */
+.risk-bar{ height:6px; border-radius:3px; }
+
+/* code diff */
+.code-vuln  { background:#fef2f2; border:1px solid #fecaca; border-radius:8px; }
+.code-secure{ background:#ecfdf5; border:1px solid #a7f3d0; border-radius:8px; }
+.code-label-vuln  { color:#b91c1c; font-size:.7rem; font-weight:700; letter-spacing:.08em; }
+.code-label-secure{ color:#047857; font-size:.7rem; font-weight:700; letter-spacing:.08em; }
+.code-vuln pre { color:#991b1b; }
+.code-secure pre { color:#047857; }
+
+/* attack sim */
+.sim-input{ background:var(--card); border:1px solid var(--border); border-radius:7px; padding:8px 12px; color:#0f172a; font-family:monospace; font-size:.85rem; width:100%; outline:none; transition:border-color .15s; }
+.sim-input:focus{ border-color:#0ea5e9; box-shadow:0 0 0 2px rgba(14,165,233,.2); }
+.sim-btn{ padding:8px 22px; border-radius:7px; font-weight:600; font-size:.83rem; cursor:pointer; transition:all .15s; }
+
+/* severity */
+.sev-CRITICAL{ border-left:3px solid #ef4444; }
+.sev-HIGH    { border-left:3px solid #f97316; }
+.sev-MEDIUM  { border-left:3px solid #f59e0b; }
+.sev-LOW     { border-left:3px solid #3b82f6; }
+.badge-CRITICAL{ background:#fef2f2;color:#b91c1c;border:1px solid #fecaca; }
+.badge-HIGH    { background:#fff7ed;color:#c2410c;border:1px solid #fed7aa; }
+.badge-MEDIUM  { background:#fffbeb;color:#b45309;border:1px solid #fde68a; }
+.badge-LOW     { background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe; }
+
+.fade-in{ animation:fadeIn .3s ease; }
+@keyframes fadeIn{ from{opacity:0;transform:translateY(5px)} to{opacity:1;transform:none} }
+.spin{ animation:spin .8s linear infinite;display:inline-block; }
+@keyframes spin{ to{transform:rotate(360deg)} }
+.pulse{ animation:pulse 2s infinite; }
+@keyframes pulse{ 0%,100%{opacity:1} 50%{opacity:.6} }
+
+/* breach card */
+.breach-card{ background:linear-gradient(135deg,#fef2f2,#ffffff); border:1px solid #fecaca; border-radius:12px; }
+
+/* copy btn */
+.copy-btn{ background:var(--card-muted); border:1px solid var(--border); color:#475569; padding:3px 11px; border-radius:5px; font-size:.7rem; cursor:pointer; transition:all .15s; }
+.copy-btn:hover{ background:#e2e8f0; color:#0f172a; }
+.copy-btn.ok{ color:#047857; border-color:#6ee7b7; background:#ecfdf5; }
+
+/* timeline dot */
+.tl-dot{ width:11px;height:11px;border-radius:50%;flex-shrink:0;margin-top:4px; }
+
+/* progress bar animate */
+.bar-fill{ transition:width 1s ease; }
+
+/* result box */
+.result-ok  { background:#ecfdf5;border:1px solid #6ee7b7; color:#0f172a; }
+.result-bad { background:#fef2f2; border:1px solid #fecaca; color:#0f172a; }
+.result-warn{ background:#fffbeb;border:1px solid #fde68a; color:#0f172a; }
+</style>
+</head>
+<body class="text-slate-800 min-h-screen">
+
+<!-- HEADER -->
+<header class="sticky top-0 z-50 border-b bg-white shadow-sm" style="border-color:var(--border);">
+  <div class="max-w-screen-2xl mx-auto px-5 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <div class="text-2xl font-black" style="color:#e25822;">OWASP</div>
+      <div class="w-px h-8 bg-slate-200"></div>
+      <div>
+        <div class="text-sm font-bold text-slate-900">Top 10 Security Risks — 2021</div>
+        <div class="text-xs text-slate-500">Interactive Demo Dashboard · AI-Powered Learning</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-3">
+      <span class="text-xs px-3 py-1 rounded-full pulse" style="background:#fff7ed;border:1px solid #fdba74;color:#c2410c;">● LIVE DEMO</span>
+      <span class="text-xs text-slate-500">10 Vulnerabilities · 4 Interactive Attacks</span>
+    </div>
+  </div>
+</header>
+
+<div class="max-w-screen-2xl mx-auto flex bg-slate-50" style="min-height:calc(100vh - 53px);">
+
+  <!-- SIDEBAR -->
+  <aside class="w-64 flex-shrink-0 p-3 space-y-1 border-r border-slate-200 bg-white overflow-y-auto" style="position:sticky;top:53px;height:calc(100vh - 53px);">
+    <p class="text-xs font-bold text-slate-500 uppercase tracking-widest px-2 mb-3 mt-1">Vulnerability Categories</p>
+    {% for item in owasp %}
+    <div class="nav-item p-2.5 {% if loop.first %}active{% endif %}" onclick="selectItem('{{ item.id }}')" id="nav-{{ item.id }}"
+         style="{% if loop.first %}border-color:{{ item.color }}44;{% endif %}">
+      <div class="flex items-center gap-2.5">
+        <span class="text-base">{{ item.icon }}</span>
+        <div class="min-w-0 flex-1">
+          <div class="text-xs font-bold truncate" style="color:{{ item.color }}">{{ item.rank }}</div>
+          <div class="text-xs text-slate-700 truncate leading-tight">{{ item.title }}</div>
+        </div>
+        <div class="flex-shrink-0 text-xs font-black" style="color:{{ item.color }}">{{ item.risk }}</div>
+      </div>
+      <!-- mini risk bar -->
+      <div class="mt-1.5 w-full h-1 rounded-full bg-slate-200">
+        <div class="h-1 rounded-full bar-fill" style="width:{{ item.risk * 10 }}%;background:{{ item.color }};opacity:.7;"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </aside>
+
+  <!-- MAIN -->
+  <main class="flex-1 overflow-y-auto p-5 space-y-5" id="main-content">
+    <div id="demo-header" class="fade-in"></div>
+
+    <!-- breach card -->
+    <div id="breach-card" class="fade-in"></div>
+
+    <!-- controls -->
+    <div class="flex items-center justify-between fade-in" id="ctrl-bar">
+      <div id="tab-bar" class="flex gap-0.5 p-1 rounded-lg bg-white border border-slate-200"></div>
+      <button id="run-btn" onclick="runDemo()" class="sim-btn border border-slate-300 bg-slate-100 text-slate-800 hover:bg-slate-200">
+        ▶ Run Demo
+      </button>
+    </div>
+
+    <div id="tab-panels" class="fade-in space-y-4"></div>
+    <div id="prompts-panel" class="fade-in" style="display:none;"></div>
+  </main>
+</div>
+
+<script>
+const OWASP = {{ owasp | tojson }};
+let currentId = 'a01', currentData = null;
+
+document.addEventListener('DOMContentLoaded', () => selectItem('a01'));
+
+// ── SELECT ────────────────────────────────────────────────────────────────────
+function selectItem(id) {
+  currentId = id; currentData = null;
+  const meta = OWASP.find(o => o.id === id);
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.classList.remove('active');
+    el.style.borderColor = '';
+  });
+  const nav = document.getElementById('nav-' + id);
+  nav?.classList.add('active');
+  nav && (nav.style.borderColor = meta.color + '55');
+  renderHeader(meta);
+  renderBreach(meta);
+  document.getElementById('tab-bar').innerHTML = '';
+  document.getElementById('tab-panels').innerHTML = '';
+  document.getElementById('prompts-panel').style.display = 'none';
+  document.getElementById('run-btn').innerHTML = '▶ Run Demo';
+  document.getElementById('run-btn').disabled = false;
+  document.getElementById('run-btn').style.borderColor = meta.color + '55';
+  document.getElementById('run-btn').style.color = meta.color;
+}
+
+// ── HEADER ────────────────────────────────────────────────────────────────────
+function renderHeader(m) {
+  const riskColor = m.risk >= 9 ? '#ef4444' : m.risk >= 7 ? '#f97316' : '#f59e0b';
+  document.getElementById('demo-header').innerHTML = `
+    <div class="rounded-xl p-5" style="background:var(--card);border:1px solid ${m.color}33;">
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex items-center gap-4">
+          <span class="text-4xl">${m.icon}</span>
+          <div>
+            <div class="flex items-center gap-2 mb-1">
+              <span class="text-sm font-black" style="color:${m.color}">${m.rank}</span>
+              <h2 class="text-xl font-bold text-slate-900">${m.title}</h2>
+            </div>
+            <p class="text-slate-400 text-sm">${m.short}</p>
+            <div class="flex gap-2 mt-2 flex-wrap">
+              ${m.cwe.map(c => `<span class="text-xs px-2 py-0.5 rounded" style="background:#f1f5f9;border:1px solid var(--border);color:#64748b;">${c}</span>`).join('')}
+              <span class="text-xs px-2 py-0.5 rounded" style="background:#f8fafc;border:1px solid var(--border);color:#64748b;">Prevalence: ${m.prevalence}</span>
+            </div>
+          </div>
+        </div>
+        <div class="text-right flex-shrink-0">
+          <div class="text-4xl font-black" style="color:${riskColor}">${m.risk}<span class="text-lg text-slate-600">/10</span></div>
+          <div class="text-xs text-slate-500 mt-0.5">Risk Score</div>
+          <div class="mt-2 w-28 h-2 rounded-full" style="background:var(--track);">
+            <div class="h-2 rounded-full" style="width:${m.risk*10}%;background:linear-gradient(90deg,${riskColor}88,${riskColor});"></div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── BREACH CARD ───────────────────────────────────────────────────────────────
+function renderBreach(m) {
+  const b = m.breach;
+  document.getElementById('breach-card').innerHTML = `
+    <div class="breach-card p-4">
+      <div class="flex items-start gap-4">
+        <div class="text-2xl">💥</div>
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 mb-1 flex-wrap">
+            <span class="text-xs font-bold text-red-400 uppercase tracking-wide">Real-World Breach</span>
+            <span class="font-bold text-slate-900">${esc(b.company)}</span>
+            <span class="text-slate-500 text-xs">${b.year}</span>
+          </div>
+          <p class="text-sm text-slate-700 mb-1">${esc(b.impact)}</p>
+          <p class="text-sm font-semibold text-red-400 mb-2">${esc(b.cost)}</p>
+          <p class="text-xs text-slate-500"><span class="text-slate-400 font-semibold">How: </span>${esc(b.how)}</p>
+        </div>
+      </div>
+    </div>`;
+}
+
+// ── RUN DEMO ──────────────────────────────────────────────────────────────────
+async function runDemo() {
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true; btn.innerHTML = '<span class="spin">⚙</span> Loading…';
+  try {
+    const res = await fetch('/api/run/' + currentId);
+    currentData = await res.json();
+    const renderers = {a01:renderA01,a02:renderA02,a03:renderA03,a04:renderA04,a05:renderA05,a06:renderA06,a07:renderA07,a08:renderA08,a09:renderA09,a10:renderA10};
+    renderers[currentId]?.(currentData);
+    renderPrompts(currentData.prompts);
+  } catch(e) { document.getElementById('tab-panels').innerHTML = `<div class="p-4 text-red-400 text-sm">${esc(e.message)}</div>`; }
+  finally { btn.disabled=false; btn.innerHTML='↺ Run Again'; }
+}
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+function buildTabs(labels) {
+  document.getElementById('tab-bar').innerHTML = labels.map((l,i) =>
+    `<button class="tab-btn ${i===0?'active':''}" onclick="switchTab(${i})">${l}</button>`).join('');
+}
+function switchTab(i) {
+  document.querySelectorAll('.tab-btn').forEach((b,j) => b.classList.toggle('active',i===j));
+  document.querySelectorAll('.tab-panel').forEach((p,j) => p.style.display=i===j?'block':'none');
+}
+function setPanels(panels) {
+  document.getElementById('tab-panels').innerHTML = panels.map((h,i) =>
+    `<div class="tab-panel fade-in" style="display:${i===0?'block':'none'}">${h}</div>`).join('');
+}
+
+// ── PROMPTS ───────────────────────────────────────────────────────────────────
+function renderPrompts(prompts) {
+  if (!prompts?.length) return;
+  const html = `
+    <div class="rounded-xl p-5" style="background:var(--card);border:1px solid var(--border);">
+      <div class="flex items-center gap-2 mb-4">
+        <span class="text-lg">🤖</span>
+        <h3 class="font-bold text-slate-800">Claude Code Prompts</h3>
+        <span class="text-xs text-slate-600">— paste into your terminal</span>
+      </div>
+      <div class="space-y-3">
+        ${prompts.map((p,i) => `
+          <div class="rounded-lg p-4" style="background:var(--card-muted);border:1px solid var(--border);">
+            <div class="flex justify-between items-start gap-2 mb-2">
+              <span class="text-xs font-semibold text-slate-400">Prompt ${i+1}: ${esc(p.label)}</span>
+              <button class="copy-btn" id="cp${i}" onclick="copy(${i},'${esc(p.text.replace(/'/g,"__SQ__"))}')">Copy</button>
+            </div>
+            <pre class="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">${esc(p.text)}</pre>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  const panel = document.getElementById('prompts-panel');
+  panel.innerHTML = html; panel.style.display = 'block';
+}
+async function copy(i, raw) {
+  const text = raw.replace(/__SQ__/g,"'");
+  await navigator.clipboard.writeText(text).catch(()=>{});
+  const btn = document.getElementById('cp' + i);
+  btn.textContent = '✓'; btn.classList.add('ok');
+  setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('ok'); }, 2000);
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function badge(s) { return `<span class="text-xs px-2 py-0.5 rounded font-bold badge-${s}">${s}</span>`; }
+function termWrap(title, body) {
+  return `<div class="terminal"><div class="term-hdr">
+    <div class="dot" style="background:#ff5f56"></div><div class="dot" style="background:#ffbd2e"></div><div class="dot" style="background:#27c93f"></div>
+    <span class="text-xs text-slate-600 ml-2">${esc(title)}</span></div><div class="p-4">${body}</div></div>`;
+}
+function codeDiff(title_v, code_v, title_s, code_s) {
+  return `<div class="grid grid-cols-2 gap-3">
+    <div class="code-vuln p-4 rounded-lg">
+      <div class="code-label-vuln mb-2">✗ VULNERABLE — ${esc(title_v)}</div>
+      <pre class="text-xs text-red-900 whitespace-pre-wrap leading-relaxed">${esc(code_v)}</pre></div>
+    <div class="code-secure p-4 rounded-lg">
+      <div class="code-label-secure mb-2">✓ SECURE — ${esc(title_s)}</div>
+      <pre class="text-xs text-emerald-900 whitespace-pre-wrap leading-relaxed">${esc(code_s)}</pre></div>
+  </div>`;
+}
+function card(content, style='') {
+  return `<div class="rounded-xl p-4" style="background:var(--card);border:1px solid var(--border);${style}">${content}</div>`;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// A01 — BROKEN ACCESS CONTROL
+// ══════════════════════════════════════════════════════════════════════════════
+function renderA01(d) {
+  buildTabs(['⚔️ Attack Flow', '👥 User Database', '💻 Code Diff', '🎮 Live Simulator']);
+
+  const steps = d.timeline.map(t => `
+    <div class="flex gap-3 items-start pb-4">
+      <div class="tl-dot mt-1 flex-shrink-0" style="background:${t.safe?'#10b981':'#ef4444'};box-shadow:0 0 6px ${t.safe?'#10b98188':'#ef444488'};"></div>
+      <div><span class="text-xs font-mono text-slate-500 mr-2">Step ${t.step}</span>
+        <span class="text-xs ${t.safe?'text-emerald-400':'text-red-400'} font-semibold">${t.safe?'✓':'✗'}</span>
+        <p class="text-sm text-slate-800 mt-0.5">${esc(t.action)}</p>
+        <p class="text-xs ${t.safe?'text-emerald-400':'text-red-400'} mt-0.5">${esc(t.result)}</p>
+      </div>
+    </div>`).join('');
+
+  const users = d.users.map(u => `
+    <tr class="border-b" style="border-color:var(--border);">
+      <td class="py-2 pr-3 font-mono text-xs text-cyan-400">${u.id}</td>
+      <td class="py-2 pr-3 text-sm text-slate-800">${esc(u.name)}</td>
+      <td class="py-2 pr-3 text-xs text-slate-400">${esc(u.email)}</td>
+      <td class="py-2 pr-3 text-xs ${u.role==='ADMIN'?'text-red-400 font-bold':'text-slate-500'}">${esc(u.role)}</td>
+      <td class="py-2 text-xs text-slate-400">${u.phone}</td>
+    </tr>`).join('');
+
+  const sim = `
+    <div class="space-y-4">
+      <div class="p-4 rounded-lg" style="background:var(--card-muted);border:1px solid var(--border);">
+        <p class="text-sm text-slate-700 mb-3">You are logged in as <span class="text-cyan-400 font-mono">Student #1001</span>. Try changing the ID to access other accounts.</p>
+        <div class="flex gap-3 items-center">
+          <span class="text-xs text-slate-500 font-mono">GET /api/profile/</span>
+          <input id="idor-input" class="sim-input" style="width:100px;" value="1001" placeholder="user_id"/>
+          <button onclick="runIdor()" class="sim-btn" style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);color:#fca5a5;">Send Request</button>
+        </div>
+        <p class="text-xs text-slate-600 mt-2">Try: 1001 (own) · 1002 · 1003 · 1004 (admin)</p>
+      </div>
+      <div id="idor-result" class="rounded-lg p-4 text-sm text-slate-500 italic" style="background:var(--card-muted);border:1px solid var(--border);">← Result appears here</div>
+    </div>`;
+
+  setPanels([
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-4">IDOR Attack — Step by Step</h3>${steps}`),
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-3">All User Records (exposed via IDOR)</h3><table class="w-full"><tbody>${users}</tbody></table>`),
+    codeDiff('no authorization check', d.vuln_code, 'ownership verified', d.secure_code),
+    sim,
+  ]);
+}
+
+async function runIdor() {
+  const id = document.getElementById('idor-input').value.trim();
+  const res = await fetch('/api/attack/idor', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:id})});
+  const data = await res.json();
+  const box  = document.getElementById('idor-result');
+  if (data.error) { box.className='rounded-lg p-4 result-warn'; box.innerHTML=`<span class="text-amber-400">${esc(data.error)}</span>`; return; }
+  const color = data.is_own ? 'result-ok' : 'result-bad';
+  box.className = `rounded-lg p-4 ${color}`;
+  box.innerHTML = `
+    <div class="font-mono text-xs text-slate-500 mb-2">Query: <span class="text-amber-300">${esc(data.query)}</span></div>
+    ${data.warning ? `<div class="text-red-400 font-bold text-sm mb-2">⚠ ${esc(data.warning)}</div>` : ''}
+    ${data.is_admin ? `<div class="text-red-400 font-bold text-sm mb-2">🚨 ADMIN ACCOUNT EXPOSED!</div>` : ''}
+    <div class="text-xs space-y-1 font-mono">
+      ${Object.entries(data.result).map(([k,v]) => v!==null ? `<div><span class="text-slate-500">${esc(k)}:</span> <span class="text-slate-800">${esc(String(v))}</span></div>` : '').join('')}
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// A02 — CRYPTOGRAPHIC FAILURES
+// ══════════════════════════════════════════════════════════════════════════════
+function renderA02(d) {
+  buildTabs(['🔓 Password DB Leak', '⏱ Crack Time Comparison', '🔍 Data Exposure', '🎮 Hash Simulator']);
+
+  const rows = d.passwords.map(p => `
+    <tr class="border-b" style="border-color:var(--border);">
+      <td class="py-2 pr-3 font-mono text-xs text-slate-700">${esc(p.user)}</td>
+      <td class="py-2 pr-3 font-mono text-xs text-amber-300">${esc(p.hash_md5)}</td>
+      <td class="py-2 pr-3 text-xs ${p.strength==='strong'?'text-emerald-400':'text-red-400'}">${esc(p.plain)}</td>
+      <td class="py-2 text-xs ${p.strength==='strong'?'text-emerald-400':'text-red-400'}">${esc(p.strength)}</td>
+    </tr>`).join('');
+
+  const crackBars = d.crack_times.map(c => `
+    <div class="flex items-center gap-3 py-2 border-b" style="border-color:var(--border);">
+      <div class="w-40 text-xs text-slate-700 flex-shrink-0">${esc(c.algorithm)}</div>
+      <div class="flex-1 h-3 rounded-full" style="background:var(--track);">
+        <div class="h-3 rounded-full" style="width:${c.cracked?'100%':'8%'};background:${c.color};opacity:.7;"></div>
+      </div>
+      <div class="w-28 text-xs font-semibold flex-shrink-0 ${c.cracked?'text-red-400':'text-emerald-400'}">${esc(c.time)}</div>
+      <div class="text-xs text-slate-600 flex-shrink-0">${esc(c.note)}</div>
+    </div>`).join('');
+
+  const expRows = d.data_exposure.map(e => `
+    <tr class="border-b" style="border-color:var(--border);">
+      <td class="py-2 pr-3 text-sm text-slate-800">${esc(e.type)}</td>
+      <td class="py-2 pr-3 text-center text-sm">${e.in_transit===true?'✓':'e.in_transit===false'?'✗':'—'}</td>
+      <td class="py-2 pr-3 text-center text-sm">${e.at_rest===true?'✓':e.at_rest===false?'✗':'—'}</td>
+      <td class="py-2 pr-3">${badge(e.severity)}</td>
+      <td class="py-2 text-xs text-slate-500">${esc(e.regulation)}</td>
+    </tr>`).join('');
+  // fix in_transit display
+  const expRows2 = d.data_exposure.map(e => {
+    const t = e.in_transit===true ? '<span class="text-emerald-400">✓</span>' : e.in_transit===false ? '<span class="text-red-400">✗</span>' : '<span class="text-slate-600">—</span>';
+    const r = e.at_rest===true  ? '<span class="text-emerald-400">✓</span>' : e.at_rest===false  ? '<span class="text-red-400">✗</span>' : '<span class="text-slate-600">—</span>';
+    return `<tr class="border-b" style="border-color:var(--border);">
+      <td class="py-2 pr-3 text-sm text-slate-800">${esc(e.type)}</td>
+      <td class="py-2 pr-3 text-center">${t}</td><td class="py-2 pr-3 text-center">${r}</td>
+      <td class="py-2 pr-3">${badge(e.severity)}</td>
+      <td class="py-2 text-xs text-slate-500">${esc(e.regulation)}</td></tr>`;
+  }).join('');
+
+  const sim = `
+    <div class="space-y-4">
+      <div class="p-4 rounded-lg" style="background:var(--card-muted);border:1px solid var(--border);">
+        <p class="text-sm text-slate-700 mb-3">Enter any password — see how it looks stored as MD5 vs what it should be.</p>
+        <div class="flex gap-3"><input id="pw-input" class="sim-input" placeholder="Enter a password…" value="password123"/>
+          <button onclick="runCrypto()" class="sim-btn" style="background:rgba(249,115,22,.1);border:1px solid rgba(249,115,22,.3);color:#fdba74;">Hash It</button></div>
+      </div>
+      <div id="crypto-result" class="rounded-lg p-4 text-xs text-slate-500 italic" style="background:var(--card-muted);border:1px solid var(--border);">← Result appears here</div>
+    </div>`;
+
+  setPanels([
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-3">Leaked Password Database — LinkedIn 2012 Style</h3>
+      <table class="w-full"><thead><tr class="text-xs text-slate-600 border-b" style="border-color:var(--border);">
+        <th class="text-left pb-2 pr-3">Username</th><th class="text-left pb-2 pr-3">MD5 Hash (leaked)</th><th class="text-left pb-2 pr-3">Plaintext (cracked)</th><th class="text-left pb-2">Strength</th></tr></thead>
+        <tbody>${rows}</tbody></table>
+      <p class="text-xs text-slate-600 mt-3">The MD5 hashes were cracked in <span class="text-red-400">< 24 hours</span> using rainbow tables after the LinkedIn breach.</p>`),
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-4">Password Cracking Speed by Algorithm</h3>${crackBars}`),
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-3">Sensitive Data Exposure Checklist</h3>
+      <table class="w-full"><thead><tr class="text-xs text-slate-600 border-b" style="border-color:var(--border);">
+        <th class="text-left pb-2 pr-3">Data Type</th><th class="text-left pb-2 pr-3">In Transit</th><th class="text-left pb-2 pr-3">At Rest</th><th class="text-left pb-2 pr-3">Severity</th><th class="text-left pb-2">Regulation</th></tr></thead>
+        <tbody>${expRows2}</tbody></table>`),
+    sim,
+  ]);
+}
+
+async function runCrypto() {
+  const pw = document.getElementById('pw-input').value;
+  const res = await fetch('/api/attack/crypto', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
+  const d = await res.json();
+  const box = document.getElementById('crypto-result');
+  const unsafe = d.cracked || d.in_common_list;
+  box.className = `rounded-lg p-4 ${unsafe?'result-bad':'result-warn'}`;
+  box.innerHTML = `
+    <div class="space-y-2 font-mono">
+      <div><span class="text-slate-500">MD5:    </span><span class="text-red-300">${esc(d.md5)}</span> ${d.cracked?`<span class="text-red-400 font-bold ml-2">← CRACKED: "${esc(d.cracked)}"</span>`:''}</div>
+      <div><span class="text-slate-500">SHA-1:  </span><span class="text-orange-300">${esc(d.sha1)}</span></div>
+      <div><span class="text-slate-500">SHA-256:</span><span class="text-amber-300">${esc(d.sha256)}</span></div>
+      <div class="pt-2 border-t" style="border-color:var(--border);">
+        <span class="text-slate-500">Crack time (MD5): </span><span class="${unsafe?'text-red-400':'text-amber-400'} font-bold">${esc(d.estimated_crack_time_md5)}</span></div>
+      <div class="${unsafe?'text-red-400':'text-amber-400'} font-bold">${esc(d.verdict)}</div>
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// A03 — INJECTION
+// ══════════════════════════════════════════════════════════════════════════════
+function renderA03(d) {
+  buildTabs(['💉 4 Injection Types', '🎮 SQL Injection Sim', '🛡 Parameterized Fix']);
+
+  const cards = d.injections.map(inj => `
+    <div class="rounded-xl p-4 sev-${inj.severity}" style="background:var(--card);border:1px solid var(--border);">
+      <div class="flex items-center gap-2 mb-2">${badge(inj.severity)}
+        <span class="text-base">${inj.icon}</span>
+        <span class="font-bold text-slate-900 text-sm">${esc(inj.type)}</span>
+        <span class="text-xs text-slate-500">— ${esc(inj.scenario)}</span></div>
+      <div class="grid grid-cols-2 gap-3 text-xs font-mono mt-2">
+        <div><div class="text-slate-600 mb-1">Vulnerable query:</div>
+          <div class="text-amber-800 bg-slate-100 border border-slate-200 p-2 rounded">${esc(inj.vuln_query)}</div></div>
+        <div><div class="text-slate-600 mb-1">Injected payload:</div>
+          <div class="text-red-700 bg-red-50 border border-red-100 p-2 rounded">${esc(inj.payload)}</div></div>
+      </div>
+      <div class="mt-2 text-xs bg-slate-100 border border-slate-200 p-2 rounded font-mono text-orange-800">Result query: ${esc(inj.result_query)}</div>
+      <div class="mt-2 flex items-center gap-2 text-xs">
+        <span class="text-red-400 font-bold">Outcome:</span><span class="text-slate-700">${esc(inj.outcome)}</span></div>
+      <div class="mt-1 text-xs text-emerald-400"><span class="font-bold">Fix: </span>${esc(inj.fix)}</div>
+    </div>`).join('');
+
+  const sim = `
+    <div class="space-y-4">
+      <div class="p-4 rounded-lg" style="background:var(--card-muted);border:1px solid var(--border);">
+        <p class="text-sm text-slate-700 mb-1">Student grade lookup — search by name:</p>
+        <p class="text-xs text-slate-600 mb-3">Try: <span class="text-cyan-400 font-mono">arjun</span> (normal) · <span class="text-red-400 font-mono">' OR '1'='1</span> (injection) · <span class="text-red-400 font-mono">'; DROP TABLE--</span></p>
+        <div class="flex gap-3"><input id="sqli-input" class="sim-input" placeholder="Enter name…" value="arjun"/>
+          <button onclick="runSqli()" class="sim-btn" style="background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.3);color:#fca5a5;">Execute Query</button></div>
+      </div>
+      <div id="sqli-result" style="background:var(--card-muted);border:1px solid var(--border);" class="rounded-lg p-4 text-xs text-slate-500 italic">← Query result appears here</div>
+    </div>`;
+
+  const fixCode = `# BEFORE: String concatenation = injectable
+query = f"SELECT * FROM grades WHERE name = '{name}'"
+# Input: ' OR '1'='1  →  Returns ALL rows!
+
+# AFTER: Parameterized query = safe
+query = "SELECT * FROM grades WHERE name = ?"
+cursor.execute(query, (name,))
+# Input: ' OR '1'='1  →  Treated as literal string, 0 rows
+
+# Also works with SQLAlchemy ORM:
+Grade.query.filter_by(name=name).all()  # auto-parameterized`;
+
+  setPanels([
+    `<div class="space-y-3">${cards}</div>`,
+    sim,
+    termWrap('injection_fix.py', `<pre class="text-xs text-emerald-800 leading-relaxed">${esc(fixCode)}</pre>`),
+  ]);
+}
+
+async function runSqli() {
+  const payload = document.getElementById('sqli-input').value;
+  const res = await fetch('/api/attack/sqli', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({payload})});
+  const d = await res.json();
+  const box = document.getElementById('sqli-result');
+  box.className = `rounded-lg p-4 ${d.injected?'result-bad':'result-ok'}`;
+  box.innerHTML = `
+    <div class="font-mono space-y-2">
+      <div><span class="text-slate-500">Query executed: </span><span class="${d.is_dangerous?'text-red-400':'text-amber-300'}">${esc(d.query)}</span></div>
+      <div><span class="text-slate-500">Outcome: </span><span class="${d.injected?'text-red-400 font-bold':'text-emerald-400'}">${esc(d.outcome)}</span></div>
+      ${d.result.length ? `<div class="mt-2"><span class="text-slate-500">Rows returned (${d.result.length}):</span>
+        <div class="mt-1 space-y-1">${d.result.map(r=>`<div class="text-slate-700">  • ${esc(r.name)} — GPA: ${r.gpa}</div>`).join('')}</div></div>` : ''}
+      ${d.injected ? '<div class="text-red-400 font-bold mt-2">🚨 SQL INJECTION SUCCESSFUL — all grades exposed!</div>' : ''}
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// A04 — INSECURE DESIGN
+// ══════════════════════════════════════════════════════════════════════════════
+function renderA04(d) {
+  buildTabs(['🏚 Design Flaws', '🧠 Threat Questions', '📐 Design Patterns']);
+
+  const flaws = d.flaws.map(f => `
+    <div class="rounded-xl p-4 sev-${f.severity}" style="background:var(--card);border:1px solid var(--border);">
+      <div class="flex items-start justify-between gap-3 mb-2">
+        <div class="flex items-center gap-2">${badge(f.severity)}<span class="font-semibold text-slate-900 text-sm">${esc(f.component)}</span></div>
+      </div>
+      <p class="text-xs text-red-400 mb-1"><span class="font-bold">Flaw: </span>${esc(f.flaw)}</p>
+      <p class="text-xs text-orange-300 mb-2"><span class="font-bold">Impact: </span>${esc(f.impact)}</p>
+      <p class="text-xs text-emerald-400"><span class="font-bold">Fix: </span>${esc(f.fix)}</p>
+    </div>`).join('');
+
+  const questions = d.threat_questions.map((q,i) => `
+    <div class="flex gap-3 p-3 rounded-lg" style="background:var(--card-muted);border:1px solid var(--border);">
+      <span class="text-slate-500 font-mono text-xs w-5 flex-shrink-0">${i+1}.</span>
+      <p class="text-sm text-slate-700">${esc(q)}</p>
+    </div>`).join('');
+
+  const patterns = `
+    <div class="grid grid-cols-2 gap-3">
+      ${[
+        ["Defense in Depth","Multiple security layers — if one fails, others catch it. Never rely on a single control."],
+        ["Fail-Safe Defaults","Default to DENY. Explicitly grant access. Wrong in: default=allow (open S3 buckets!)."],
+        ["Least Privilege","Give minimum permissions needed. DB user can SELECT only — never DROP."],
+        ["Complete Mediation","Check every access, every time. Never cache authorization decisions."],
+        ["Separation of Duties","No single person/component completes a critical action alone. 4-eyes principle."],
+        ["Economy of Mechanism","Simple is more secure. Complex code has more bugs. KISS."],
+      ].map(([t,d]) => `<div class="rounded-lg p-3" style="background:var(--card-muted);border:1px solid var(--border);">
+        <div class="font-semibold text-purple-300 text-sm mb-1">${esc(t)}</div>
+        <p class="text-xs text-slate-400 leading-relaxed">${esc(d)}</p></div>`).join('')}
+    </div>`;
+
+  setPanels([
+    `<div class="space-y-3">${flaws}</div>`,
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-4">Adversarial Design Questions — Ask These Before You Ship</h3><div class="space-y-2">${questions}</div>`),
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-4">Secure Design Principles</h3>${patterns}`),
+  ]);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// A05 — SECURITY MISCONFIGURATION
+// ══════════════════════════════════════════════════════════════════════════════
+function renderA05(d) {
+  buildTabs(['✅ Config Audit', '📄 Exposed .env', '🔒 Security Headers']);
+
+  const passed = d.misconfigs.filter(m => m.status).length;
+  const score  = Math.round(passed/d.misconfigs.length*100);
+  const checks = d.misconfigs.map(m => `
+    <div class="flex items-start gap-3 py-2 border-b" style="border-color:var(--border);">
+      <span class="text-base flex-shrink-0 mt-0.5">${m.status?'✅':'❌'}</span>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-center gap-2"><span class="text-sm text-slate-800">${esc(m.check)}</span>${badge(m.severity)}</div>
+        ${!m.status ? `<p class="text-xs text-red-400 mt-0.5">${esc(m.detail)}</p>` : ''}
+      </div>
+    </div>`).join('');
+
+  const headers = d.security_headers.map(h => `
+    <div class="flex items-start gap-3 py-2 border-b" style="border-color:var(--border);">
+      <span class="${h.set?'text-emerald-400':'text-red-400'} text-base flex-shrink-0">${h.set?'✓':'✗'}</span>
+      <div><div class="font-mono text-xs ${h.set?'text-emerald-300':'text-red-300'}">${esc(h.header)}</div>
+        <p class="text-xs text-slate-500">${esc(h.purpose)}</p></div>
+    </div>`).join('');
+
+  setPanels([
+    card(`<div class="flex items-center justify-between mb-4">
+      <h3 class="text-sm font-semibold text-slate-700">Security Configuration Audit</h3>
+      <div class="text-right"><span class="text-2xl font-black ${score>=70?'text-emerald-400':'text-red-400'}">${score}%</span>
+        <div class="text-xs text-slate-600">${passed}/${d.misconfigs.length} passed</div></div></div>
+      <div class="w-full h-2 rounded-full mb-4" style="background:var(--track);">
+        <div class="h-2 rounded-full" style="width:${score}%;background:${score>=70?'#10b981':'#ef4444'};"></div></div>
+      ${checks}`),
+    termWrap('.env (publicly accessible!)', `<pre class="text-xs text-red-300 leading-relaxed">${esc(d.exposed_env)}</pre>`),
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-3">HTTP Security Headers</h3>${headers}`),
+  ]);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// A06 — VULNERABLE COMPONENTS
+// ══════════════════════════════════════════════════════════════════════════════
+function renderA06(d) {
+  buildTabs(['📦 Dependency Scan', '📊 Risk Summary']);
+
+  const rows = d.packages.map(p => {
+    const sv = p.severity || 'NONE';
+    const cls = sv==='CRITICAL'?'text-red-400':sv==='HIGH'?'text-orange-400':sv==='MEDIUM'?'text-amber-400':'text-emerald-400';
+    return `<tr class="border-b" style="border-color:var(--border);">
+      <td class="py-2 pr-3 font-mono text-sm ${p.cve?'text-slate-800':'text-slate-400'}">${esc(p.name)}</td>
+      <td class="py-2 pr-3 font-mono text-xs text-slate-500">${esc(p.version)}</td>
+      <td class="py-2 pr-3 font-mono text-xs ${p.cve?'text-red-400':'text-slate-600'}">${p.cve||'—'}</td>
+      <td class="py-2 pr-3">${p.severity?badge(p.severity):'<span class="text-xs text-emerald-400">✓ Clean</span>'}</td>
+      <td class="py-2 text-xs text-slate-600">${esc(p.downloads)}</td></tr>`;
+  }).join('');
+
+  const stats = `
+    <div class="grid grid-cols-3 gap-4">
+      <div class="rounded-xl p-4 text-center" style="background:var(--card);border:1px solid var(--border);">
+        <div class="text-3xl font-black text-slate-900">${d.packages.length}</div>
+        <div class="text-xs text-slate-500 mt-1">Total Dependencies</div></div>
+      <div class="rounded-xl p-4 text-center" style="background:var(--card);border:1px solid rgba(239,68,68,.2);">
+        <div class="text-3xl font-black text-red-400">${d.vuln_count}</div>
+        <div class="text-xs text-slate-500 mt-1">With Known CVEs</div></div>
+      <div class="rounded-xl p-4 text-center" style="background:var(--card);border:1px solid rgba(239,68,68,.3);">
+        <div class="text-3xl font-black text-red-500">${d.critical_count}</div>
+        <div class="text-xs text-slate-500 mt-1">CRITICAL Severity</div></div>
+    </div>
+    <div class="mt-4 p-4 rounded-lg" style="background:rgba(239,68,68,.06);border:1px solid rgba(239,68,68,.2);">
+      <p class="text-sm text-red-400 font-semibold">Equifax Lesson:</p>
+      <p class="text-xs text-slate-700 mt-1">CVE-2017-5638 (Apache Struts) was public for 63 days before Equifax was breached. The patch existed. They just didn't apply it. This is 100% preventable.</p>
+    </div>`;
+
+  setPanels([
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-3">npm audit — Dependency Vulnerability Scan</h3>
+      <table class="w-full"><thead><tr class="text-xs text-slate-600 border-b pb-2" style="border-color:var(--border);">
+        <th class="text-left pb-2 pr-3">Package</th><th class="text-left pb-2 pr-3">Version</th><th class="text-left pb-2 pr-3">CVE</th><th class="text-left pb-2 pr-3">Severity</th><th class="text-left pb-2">Downloads</th></tr></thead>
+        <tbody>${rows}</tbody></table>`),
+    card(stats),
+  ]);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// A07 — AUTH FAILURES
+// ══════════════════════════════════════════════════════════════════════════════
+function renderA07(d) {
+  buildTabs(['🔑 Credential Stuffing', '🍪 Session Weaknesses', '📊 MFA Impact']);
+
+  const stuffRows = d.credential_stuffing.map(r => `
+    <tr class="border-b" style="border-color:var(--border);">
+      <td class="py-2 pr-3 text-xs font-mono text-slate-500">#${r.attempt}</td>
+      <td class="py-2 pr-3 text-xs text-slate-700">${esc(r.username)}</td>
+      <td class="py-2 pr-3 text-xs font-mono text-amber-300">${esc(r.password)}</td>
+      <td class="py-2 pr-3 text-xs text-slate-500">${esc(r.source_breach)}</td>
+      <td class="py-2 text-xs font-bold ${r.success?'text-red-400':'text-emerald-400'}">${r.success?'✓ SUCCESS':'✗ FAILED'}</td>
+    </tr>`).join('');
+
+  const sessions = d.weak_sessions.map(s => `
+    <div class="py-3 border-b flex gap-4" style="border-color:var(--border);">
+      <span class="text-red-400 text-sm flex-shrink-0">✗</span>
+      <div class="flex-1 min-w-0">
+        <div class="text-sm font-semibold text-slate-800">${esc(s.issue)}</div>
+        <div class="font-mono text-xs text-amber-300 mt-0.5">${esc(s.example)}</div>
+        <div class="text-xs text-emerald-400 mt-0.5">${esc(s.fix)}</div>
+      </div>
+    </div>`).join('');
+
+  const mfa = d.mfa_impact.map(m => `
+    <div class="flex items-center gap-4 py-3 border-b" style="border-color:var(--border);">
+      <div class="w-32 text-xs text-slate-700 flex-shrink-0">${esc(m.scenario)}</div>
+      <div class="flex-1 h-4 rounded-full" style="background:var(--track);">
+        <div class="h-4 rounded-full flex items-center justify-end pr-2" style="width:${m.takeover_risk}%;background:${m.color}88;">
+          <span class="text-xs font-bold" style="color:${m.color}">${m.takeover_risk}%</span></div></div>
+      <div class="w-20 text-xs text-slate-500 flex-shrink-0">risk</div>
+    </div>`).join('');
+
+  setPanels([
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-3">Credential Stuffing Simulation — Using Leaked Password Lists</h3>
+      <table class="w-full"><thead><tr class="text-xs text-slate-600 border-b" style="border-color:var(--border);">
+        <th class="text-left pb-2">#</th><th class="text-left pb-2 pr-3">Email</th><th class="text-left pb-2 pr-3">Password</th><th class="text-left pb-2 pr-3">From Breach</th><th class="text-left pb-2">Result</th></tr></thead>
+        <tbody>${stuffRows}</tbody></table>
+      <p class="text-xs text-slate-600 mt-3">3 of 5 accounts compromised using passwords from OTHER services' breaches. This is credential stuffing.</p>`),
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-2">Session Management Vulnerabilities</h3>${sessions}`),
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-4">Account Takeover Risk by Auth Method</h3>${mfa}
+      <p class="text-xs text-slate-500 mt-3">Passkeys reduce risk by 99% — they are domain-bound, so phishing is impossible.</p>`),
+  ]);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// A08 — INTEGRITY FAILURES
+// ══════════════════════════════════════════════════════════════════════════════
+function renderA08(d) {
+  buildTabs(['📅 SolarWinds Timeline', '🔍 Integrity Checks', '🔗 Supply Chain']);
+
+  const tl = d.timeline.map((e,i) => `
+    <div class="flex gap-3 pb-4">
+      <div class="flex flex-col items-center flex-shrink-0" style="min-width:14px;">
+        <div class="tl-dot" style="background:#6366f1;box-shadow:0 0 6px #6366f188;"></div>
+        ${i<d.timeline.length-1?`<div style="width:2px;background:var(--track);flex:1;min-height:24px;margin-top:4px;"></div>`:''}
+      </div>
+      <div><div class="flex items-center gap-2 flex-wrap mb-0.5">
+        <span class="font-mono text-xs text-slate-500">${esc(e.date)}</span>
+        <span class="text-xs px-2 py-0.5 rounded" style="background:rgba(99,102,241,.1);color:#a5b4fc;border:1px solid rgba(99,102,241,.25);">${esc(e.phase)}</span></div>
+        <p class="text-sm text-slate-700">${esc(e.event)}</p></div>
+    </div>`).join('');
+
+  const ics = d.integrity_checks.map(ic => `
+    <tr class="border-b" style="border-color:var(--border);">
+      <td class="py-2 pr-3 text-sm text-slate-800">${esc(ic.artifact)}</td>
+      <td class="py-2 pr-3 text-xs font-mono text-slate-400">${esc(ic.method)}</td>
+      <td class="py-2 pr-3 text-sm">${ic.verified?'<span class="text-emerald-400">✓</span>':'<span class="text-red-400">✗</span>'}</td>
+      <td class="py-2 text-xs text-amber-400">${esc(ic.risk)}</td>
+    </tr>`).join('');
+
+  const chain = `
+    <div class="space-y-3 p-4 rounded-xl" style="background:var(--card);border:1px solid var(--border);">
+      <p class="text-sm font-semibold text-slate-700 mb-4">A modern software supply chain — each ↓ is a potential injection point:</p>
+      ${['Developer pushes code','GitHub Actions builds artifact','Dependencies fetched from npm/PyPI','Docker base image pulled','Artifact signed & published','User downloads & installs'].map((s,i) => `
+        <div class="flex items-center gap-3">
+          <div class="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0" style="background:rgba(99,102,241,.2);border:1px solid rgba(99,102,241,.4);color:#a5b4fc;">${i+1}</div>
+          <p class="text-sm text-slate-700">${esc(s)}</p>
+          ${i===1?`<span class="ml-auto text-xs text-red-400 font-bold">← SolarWinds injected here</span>`:''}
+        </div>
+        ${i<5?`<div class="ml-3" style="width:1px;height:16px;background:var(--track);margin-left:11px;"></div>`:''}
+      `).join('')}
+    </div>`;
+
+  setPanels([
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-4">SolarWinds SUNBURST — Supply Chain Attack Timeline</h3>${tl}`),
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-3">Artifact Integrity Verification</h3>
+      <table class="w-full"><thead><tr class="text-xs text-slate-600 border-b" style="border-color:var(--border);">
+        <th class="text-left pb-2 pr-3">Artifact</th><th class="text-left pb-2 pr-3">Verification Method</th><th class="text-left pb-2 pr-3">Done?</th><th class="text-left pb-2">Residual Risk</th></tr></thead>
+        <tbody>${ics}</tbody></table>`),
+    chain,
+  ]);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// A09 — LOGGING FAILURES
+// ══════════════════════════════════════════════════════════════════════════════
+function renderA09(d) {
+  buildTabs(['📋 Good vs Bad Logs', '📊 Detection Impact', '💉 Log Injection']);
+
+  const goodRows = d.good_logs.map(l => {
+    const col = {INFO:'text-emerald-400',WARN:'text-amber-400',ERROR:'text-red-400',AUDIT:'text-cyan-400'}[l.level]||'text-slate-400';
+    return `<div class="font-mono text-xs py-0.5"><span class="${col} w-12 inline-block">[${l.level}]</span> <span class="text-slate-500">${l.ts}</span>  <span class="text-slate-700">${esc(l.msg)}</span>  <span class="text-slate-600">${esc(l.detail)}</span></div>`;
+  }).join('');
+
+  const badRows = d.bad_logs.map(l => {
+    const col = {INFO:'text-slate-400',DEBUG:'text-blue-400',ERROR:'text-red-400'}[l.level]||'text-slate-400';
+    const hasSensitive = /password|card|token|SELECT.*FROM|Exception/.test(l.detail);
+    return `<div class="font-mono text-xs py-0.5">
+      <span class="${col} w-12 inline-block">[${l.level}]</span> <span class="text-slate-500">${l.ts}</span>  <span class="text-slate-700">${esc(l.msg)}</span>  <span class="${hasSensitive?'text-red-400':'text-slate-600'}">${esc(l.detail)}</span>
+      ${hasSensitive?'<span class="text-red-400 ml-2 font-bold">← SENSITIVE DATA!</span>':''}</div>`;
+  }).join('');
+
+  const stats = d.detection_stats.map(s => `
+    <div class="rounded-xl p-4 grid grid-cols-3 gap-4 items-center" style="background:var(--card);border:1px solid var(--border);">
+      <div class="text-sm text-slate-700 col-span-1">${esc(s.stat)}</div>
+      <div class="text-center"><div class="font-bold text-red-400 text-sm">${esc(s.without_logging)}</div><div class="text-xs text-slate-600">Without Logging</div></div>
+      <div class="text-center"><div class="font-bold text-emerald-400 text-sm">${esc(s.with_logging)}</div><div class="text-xs text-slate-600">With Logging</div></div>
+    </div>`).join('');
+
+  const li = d.log_injection;
+  const injectionDemo = termWrap('log_injection_demo.py', `<div class="space-y-3 text-xs font-mono">
+    <div><div class="text-slate-600 mb-1">Normal input:</div><div class="text-emerald-300">${esc(li.normal_input)}</div></div>
+    <div><div class="text-slate-600 mb-1">Malicious input (injects fake log entry):</div><div class="text-red-400">${esc(li.malicious_input)}</div></div>
+    <div class="pt-2 border-t" style="border-color:var(--border);"><div class="text-slate-600 mb-1">Vulnerable:</div><div class="text-amber-300">${esc(li.vuln_log)}</div></div>
+    <div><div class="text-slate-600 mb-1">Secure:</div><div class="text-emerald-300">${esc(li.secure_log)}</div></div>
+  </div>`);
+
+  setPanels([
+    `<div class="grid grid-cols-2 gap-4">
+      ${termWrap('✓ good_logs.jsonl — What to log', `<div class="space-y-0.5">${goodRows}</div>`)}
+      ${termWrap('✗ bad_logs.txt — What NOT to log', `<div class="space-y-0.5">${badRows}</div>`)}</div>`,
+    card(`<h3 class="text-sm font-semibold text-slate-700 mb-4">Business Impact of Logging</h3><div class="space-y-3">${stats}</div>`),
+    injectionDemo,
+  ]);
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// A10 — SSRF
+// ══════════════════════════════════════════════════════════════════════════════
+function renderA10(d) {
+  buildTabs(['🗺 Attack Paths', '💻 Code Diff', '🎮 SSRF Simulator']);
+
+  const paths = d.attack_paths.map(p => `
+    <div class="rounded-xl p-4 sev-${p.severity}" style="background:var(--card);border:1px solid var(--border);">
+      <div class="flex items-start justify-between gap-3 mb-2">
+        <div class="flex items-center gap-2">${badge(p.severity)}<span class="font-semibold text-slate-900 text-sm">${esc(p.target)}</span></div>
+      </div>
+      <div class="font-mono text-xs text-pink-400 mb-2 break-all">${esc(p.url)}</div>
+      <p class="text-xs text-red-300">${esc(p.data)}</p>
+    </div>`).join('');
+
+  const sim = `
+    <div class="space-y-4">
+      <div class="p-4 rounded-lg" style="background:var(--card-muted);border:1px solid var(--border);">
+        <p class="text-sm text-slate-700 mb-1">The server fetches any URL you provide (to generate link previews).</p>
+        <p class="text-xs text-slate-600 mb-3">Try: <span class="text-pink-400 font-mono">http://169.254.169.254/latest/meta-data/</span> · <span class="text-pink-400 font-mono">http://localhost:6379</span> · <span class="text-pink-400 font-mono">https://google.com</span></p>
+        <div class="flex gap-3"><input id="ssrf-input" class="sim-input" placeholder="Enter URL to fetch…" value="http://169.254.169.254/latest/meta-data/iam/security-credentials/"/>
+          <button onclick="runSsrf()" class="sim-btn" style="background:rgba(236,72,153,.1);border:1px solid rgba(236,72,153,.3);color:#f9a8d4;">Fetch URL</button></div>
+      </div>
+      <div id="ssrf-result" class="rounded-lg p-4 text-xs text-slate-500 italic" style="background:var(--card-muted);border:1px solid var(--border);">← Result appears here</div>
+    </div>`;
+
+  setPanels([
+    `<div class="space-y-3">${paths}</div>`,
+    codeDiff('server fetches any URL', d.vuln_code, 'IP allowlist + scheme check', d.secure_code),
+    sim,
+  ]);
+}
+
+async function runSsrf() {
+  const url = document.getElementById('ssrf-input').value;
+  const res = await fetch('/api/attack/ssrf', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})});
+  const d = await res.json();
+  const box = document.getElementById('ssrf-result');
+  box.className = `rounded-lg p-4 ${d.is_internal?'result-bad':'result-ok'}`;
+  box.innerHTML = `
+    <div class="font-mono space-y-2">
+      <div><span class="text-slate-500">URL: </span><span class="text-pink-400">${esc(d.url)}</span></div>
+      ${d.resolved_ip?`<div><span class="text-slate-500">Resolved IP: </span><span class="text-amber-300">${esc(d.resolved_ip)}</span></div>`:''}
+      <div><span class="text-slate-500">Verdict: </span><span class="${d.is_internal?'text-red-400 font-bold':'text-emerald-400'}">${esc(d.verdict)}</span></div>
+      ${d.data_leaked?`<div class="mt-2 p-2 rounded" style="background:rgba(239,68,68,.1);"><span class="text-red-400 font-bold">🚨 Data leaked: </span><span class="text-red-300">${esc(d.data_leaked)}</span></div>`:''}
+      ${d.blocked_by_safe_impl?`<div class="text-emerald-400">✓ Safe implementation would have blocked this request</div>`:''}
+    </div>`;
+}
+</script>
+</body>
+</html>
